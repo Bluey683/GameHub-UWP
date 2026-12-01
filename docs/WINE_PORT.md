@@ -180,3 +180,10 @@ This is only a CPU-context description and orchestration bridge. It does not imp
 Added an explicit `WineApiSetResolver` table for caller-supplied `api-ms-win-*` and `ext-ms-win-*` contract aliases. It validates contract/module names and resolves only entries that the application registered. It is not a parser for the undocumented Windows API-set namespace and is not automatically wired to a system DLL export table.
 
 The PE parser now records TLS directory index 9. `WinePeImageLoader::InspectTlsCallbacks` validates the TLS directory and bounded callback array, then returns guest callback virtual addresses. It never invokes callbacks. TLS tests were added; all new tests remain unbuilt/unrun at this checkpoint.
+
+
+### Integrated guest bootstrap pipeline
+
+Added `WineGuestBootstrap.h/.cpp` as an orchestration layer. It validates the PE machine/format pair, maps the image, applies relocations for the selected guest virtual base, resolves normal and delay imports through the supplied callback, inspects bounded TLS callback metadata, and prepares the initial CPU context and stack bounds. On any failed stage it releases the mapped image and returns a stage-specific status. A successful result is marked `ready`, meaning prepared metadata and read/write image memory only.
+
+This pipeline does **not** allocate the guest stack, load dependent DLLs, invoke TLS callbacks, apply final per-section memory protections, create a native or guest thread, or execute the entry point. The import resolver must provide guest virtual addresses. The API-set alias table is an optional helper for an application-provided import resolver; it does not discover host mappings automatically. Xbox UWP execution and memory behavior remain unvalidated.
