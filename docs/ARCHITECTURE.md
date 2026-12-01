@@ -26,16 +26,17 @@ Planned layers:
 
 1. PE parser and architecture validation.
 2. PE loader and image mapping.
-3. Wine user-mode API compatibility.
+3. Wine user-mode API compatibility, subject to a separately implemented Xbox/UWP host adaptation.
 4. WoW64 support for 32-bit Windows applications on an x64 host.
 5. DLL search/loading and import resolution.
-6. Virtual memory and thread/process abstractions.
-7. CPU translation/JIT only if Xbox UWP permits the required executable-memory model.
-8. Graphics and audio translation/adaptation.
+6. POSIX host facilities expected by Wine, mapped only to documented and permitted Xbox UWP APIs.
+7. Virtual memory and thread/process abstractions.
+8. CPU translation/JIT only if Xbox UWP permits the required executable-memory model.
+9. Graphics and audio translation/adaptation.
 
 PE32 means the 32-bit optional-header format (normally x86); PE32+ is the 64-bit optional-header format (normally x64). File format support alone does not imply that an executable can run.
 
-## JIT security and platform feasibility
+## Wine port feasibility\n\nUpstream Wine is primarily designed to run Windows applications on POSIX hosts. It is not a drop-in runtime for a Windows UWP application. An Xbox port would require a substantial host layer for Wine's expected POSIX process, thread, memory, synchronization, filesystem, socket, and dynamic-loading facilities, plus adapted graphics/audio drivers. Xbox UWP may not expose all required facilities. See [WINE_PORT.md](WINE_PORT.md). Do not claim Wine is integrated until a reproducible build and Xbox runtime smoke tests pass.\n\n## JIT security and platform feasibility
 
 JIT compilation requires executable memory and correct instruction-cache handling. The implementation must follow the platform's permitted memory-protection transitions and must never assume unrestricted VirtualAlloc/VirtualProtect behavior. Do not disable platform security or attempt to bypass package restrictions. If dynamic code is prohibited or unavailable, use an interpreter or a supported precompiled path.
 
@@ -52,7 +53,7 @@ Steam and Epic support is not equivalent to embedding their desktop clients. Pre
 - [ ] Validate D3D11 and D3D12 renderers independently.
 - [ ] Evaluate Mesa3D UWP build feasibility.
 - [ ] Evaluate GLFW CoreWindow platform adaptation.
-- [ ] Evaluate Wine/WoW64 build and required UWP APIs.
+- [ ] Evaluate Wine 11.0 host requirements and Xbox UWP feasibility.\n- [ ] Prototype a minimal WineHost abstraction using only documented UWP APIs.\n- [ ] Build and package an Xbox-compatible Wine runtime (not yet implemented).\n- [ ] Validate Wine WoW64 PE32 and PE64 smoke tests.
 - [ ] Prototype PE loading only after sandbox and memory constraints are validated.
 - [ ] Evaluate JIT feasibility; retain interpreter fallback.
 - [ ] Add Steam/Epic Games library metadata adapters.
