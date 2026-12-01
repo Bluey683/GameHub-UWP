@@ -74,7 +74,8 @@ PeLoadStatus WinePeImageLoader::Load(
     };
     if (!valid_directory(metadata.import_rva, metadata.import_size) ||
         !valid_directory(metadata.relocation_rva, metadata.relocation_size) ||
-        !valid_directory(metadata.delay_import_rva, metadata.delay_import_size))
+        !valid_directory(metadata.delay_import_rva, metadata.delay_import_size) ||
+        !valid_directory(metadata.tls_rva, metadata.tls_size))
         return PeLoadStatus::InvalidArgument;
 
     struct Range { std::size_t begin; std::size_t end; };
@@ -130,6 +131,8 @@ PeLoadStatus WinePeImageLoader::Load(
     output.import_size = metadata.import_size;
     output.delay_import_rva = metadata.delay_import_rva;
     output.delay_import_size = metadata.delay_import_size;
+    output.tls_rva = metadata.tls_rva;
+    output.tls_size = metadata.tls_size;
     return PeLoadStatus::Success;
 }
 
@@ -372,6 +375,73 @@ PeLoadStatus WinePeImageLoader::ResolveDelayImports(
         descriptor += 32;
     }
     return terminated ? PeLoadStatus::Success : PeLoadStatus::InvalidImportDirectory;
+}
+
+
+PeLoadStatus WinePeImageLoader::InspectTlsCallbacks(
+    const LoadedPeImage& image, std::uint64_t guest_image_base,
+    std::vector<std::uint64_t>& callback_addresses) noexcept {
+    callback_addresses.clear();
+    if (image.base == nullptr || image.size == 0)
+        return PeLoadStatus::InvalidArgument;
+    if (image.tls_rva == 0 && image.tls_size == 0)
+        return PeLoadStatus::Success;
+
+    const bool is64 = image.format == pe::Format::Pe32Plus;
+    const std::size_t directory_size = is64 ? 40U : 24U;
+    if (image.tls_rva == 0 || image.tls_size < directory_size ||
+        !RangeFits(image.size, image.tls_rva, directory_size))
+        return PeLoadStatus::InvalidImportDirectory;
+
+    const auto* data = static_cast<const std::uint8_t*>(image.base);
+    const std::size_t callbacks_offset = static_cast<std::size_t>(image.tls_rva) +
+                                         (is64 ? 24U : 12U);
+    std::uint64_t callbacks_va{};
+    if (is64) {
+        if (!Read64(data, image.size, callbacks_offset, callbacks_va))
+            return PeLoadStatus::InvalidImportDirectory;
+    } else {
+        std::uint32_t value{};
+        if (!Read32(data, image.size, callbacks_offset, value))
+            return PeLoadStatus::InvalidImportDirectory;
+        callbacks_va = value;
+    }
+    if (callbacks_va == 0) return PeLoadStatus::Success;
+    if (callbacks_va < guest_image_base)
+        return PeLoadStatus::InvalidImportDirectory;
+    const std::uint64_t callbacks_rva64 = callbacks_va - guest_image_base;
+    if (callbacks_rva64 >= image.size)
+        return PeLoadStatus::InvalidImportDirectory;
+
+    const std::size_t width = is64 ? 8U : 4U;
+    const std::size_t callbacks_rva = static_cast<std::size_t>(callbacks_rva64);
+    constexpr std::size_t MaximumTlsCallbacks = 1024;
+    try {
+        callback_addresses.reserve(8);
+        for (std::size_t i = 0; i < MaximumTlsCallbacks; ++i) {
+            const std::size_t offset = callbacks_rva + i * width;
+            std::uint64_t callback_va{};
+            if (is64) {
+                if (!Read64(data, image.size, offset, callback_va))
+                    return PeLoadStatus::InvalidImportDirectory;
+            } else {
+                std::uint32_t value{};
+                if (!Read32(data, image.size, offset, value))
+                    return PeLoadStatus::InvalidImportDirectory;
+                callback_va = value;
+            }
+            if (callback_va == 0) return PeLoadStatus::Success;
+            if (callback_va < guest_image_base ||
+                callback_va - guest_image_base >= image.size)
+                return PeLoadStatus::InvalidImportDirectory;
+            callback_addresses.push_back(callback_va);
+        }
+    } catch (...) {
+        callback_addresses.clear();
+        return PeLoadStatus::AllocationFailed;
+    }
+    callback_addresses.clear();
+    return PeLoadStatus::InvalidImportDirectory; // Missing bounded terminator.
 }
 
 VirtualMemoryStatus WinePeImageLoader::Unload(LoadedPeImage& image) noexcept {
