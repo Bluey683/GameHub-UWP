@@ -20,11 +20,22 @@ bool SafeModuleName(std::string_view value) noexcept {
 }
 }
 
-bool IsApiSetContract(std::string_view module_name) noexcept {
-    const auto normalized = Normalize(module_name);
-    return normalized.starts_with("api-ms-win-") ||
-           normalized.starts_with("ext-ms-win-");
+bool StartsWithInsensitive(std::string_view value, std::string_view prefix) noexcept {
+    if (value.size() < prefix.size()) return false;
+    for (std::size_t i = 0; i < prefix.size(); ++i) {
+        const auto left = static_cast<unsigned char>(value[i]);
+        const auto right = static_cast<unsigned char>(prefix[i]);
+        if (std::tolower(left) != std::tolower(right)) return false;
+    }
+    return true;
 }
+}
+
+bool IsApiSetContract(std::string_view module_name) noexcept {
+    return StartsWithInsensitive(module_name, "api-ms-win-") ||
+           StartsWithInsensitive(module_name, "ext-ms-win-");
+}
+
 
 bool WineApiSetResolver::Add(std::string contract, std::string host_module) {
     if (!IsApiSetContract(contract) || !SafeModuleName(host_module) ||
