@@ -99,18 +99,49 @@ ParseResult inspect_file(const std::filesystem::path& path) {
     image.machine = machine;
     image.section_count = section_count;
 
+    std::size_t directory_offset{};
+    std::size_t directory_count_offset{};
     if (magic == 0x10B) {
         image.format = Format::Pe32;
+        directory_offset = 96;
+        directory_count_offset = 92;
+        std::uint32_t image_base32{};
+        if (!read_le(bytes, optional + 28, image_base32))
+            return failure("PE32 image base is truncated.");
+        image.image_base = image_base32;
     } else if (magic == 0x20B) {
         image.format = Format::Pe32Plus;
+        directory_offset = 112;
+        directory_count_offset = 108;
+        if (!read_le(bytes, optional + 24, image.image_base))
+            return failure("PE32+ image base is truncated.");
     } else {
         return failure("Unsupported optional-header format (not PE32 or PE32+).");
     }
 
     if (!read_le(bytes, optional + 16, image.entry_point_rva) ||
         !read_le(bytes, optional + 56, image.image_size) ||
+        !read_le(bytes, optional + 60, image.headers_size) ||
         !read_le(bytes, optional + 68, image.subsystem)) {
         return failure("Optional header is truncated.");
+    }
+
+    std::uint32_t directory_count{};
+    if (optional_size >= directory_count_offset + sizeof(directory_count) &&
+        read_le(bytes, optional + directory_count_offset, directory_count)) {
+        const auto read_directory = [&](std::uint32_t index, std::uint32_t& rva,
+                                        std::uint32_t& size) {
+            if (directory_count <= index) return true;
+            const std::size_t entry = optional + directory_offset +
+                                      static_cast<std::size_t>(index) * 8U;
+            if (!range_ok(bytes.size(), entry, 8) ||
+                entry + 8U > optional + optional_size) return false;
+            return read_le(bytes, entry, rva) && read_le(bytes, entry + 4, size);
+        };
+        if (!read_directory(1, image.import_rva, image.import_size) ||
+            !read_directory(5, image.relocation_rva, image.relocation_size)) {
+            return failure("Import or relocation directory is truncated.");
+        }
     }
 
     const std::size_t section_table = optional + optional_size;
