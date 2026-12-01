@@ -16,7 +16,7 @@ GameHub is an experimental Xbox Developer Mode game-library and compatibility-ru
 
 This repository does **not** claim that arbitrary Windows games, Steam, or Epic Games Launcher can run on Xbox. Xbox Developer Mode is a restricted UWP environment, not unrestricted desktop Windows. Compatibility depends on each game's APIs, CPU architecture, graphics interfaces, DRM, anti-cheat, services, and available system calls.
 
-The PE inspector parses executable metadata only; the guest-process manager tracks PE32/PE64 lifecycle, and the experimental mapper copies PE headers/sections into read/write memory, applies a limited set of base relocations, and resolves imports through a caller-supplied guest-address callback. Neither component applies final section protections or executes untrusted binaries. The JIT scaffold currently does not translate instructions, allocate executable memory, or execute generated code.
+The PE inspector parses executable metadata only; the guest-process manager tracks PE32/PE64 lifecycle, and the experimental mapper copies PE headers/sections into read/write memory, applies x86/x64 base relocations, and resolves normal and RVA-based delay imports through a caller-supplied guest-address callback. Neither component applies final section protections or executes untrusted binaries. The JIT scaffold currently does not translate instructions, allocate executable memory, or execute generated code.
 
 ## Repository layout
 
