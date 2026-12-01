@@ -26,6 +26,10 @@ option(GAMEHUB_ENABLE_CPPWINRT
     ${GAMEHUB_CPPWINRT_DEFAULT})
 add_library(gamehub_winrt STATIC src/platform/winrt/WinRtPlatform.cpp)
 target_include_directories(gamehub_winrt PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
+add_executable(gamehub-winrt-tests tests/WinRtPlatformTests.cpp)
+target_link_libraries(gamehub-winrt-tests PRIVATE gamehub_winrt)
+add_test(NAME gamehub-winrt-tests COMMAND gamehub-winrt-tests)
 if(WIN32 AND GAMEHUB_ENABLE_CPPWINRT)
     check_include_file_cxx("winrt/base.h" GAMEHUB_HAS_CPPWINRT_BASE)
     check_include_file_cxx("winrt/Windows.Foundation.h" GAMEHUB_HAS_CPPWINRT_FOUNDATION)
