@@ -17,17 +17,22 @@ add_library(gamehub_pe STATIC src/pe/PeImage.cpp)
 target_include_directories(gamehub_pe PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 include(CheckIncludeFileCXX)
+option(GAMEHUB_ENABLE_CPPWINRT
+    "Enable the C++/WinRT adapter when building a Windows Store/UWP target" OFF)
 add_library(gamehub_winrt STATIC src/platform/winrt/WinRtPlatform.cpp)
 target_include_directories(gamehub_winrt PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-if(WIN32)
+if(WIN32 AND GAMEHUB_ENABLE_CPPWINRT)
     check_include_file_cxx("winrt/base.h" GAMEHUB_HAS_CPPWINRT_BASE)
     check_include_file_cxx("winrt/Windows.Foundation.h" GAMEHUB_HAS_CPPWINRT_FOUNDATION)
     check_include_file_cxx("winrt/Windows.UI.Core.h" GAMEHUB_HAS_CPPWINRT_CORE)
     check_include_file_cxx("winrt/Windows.System.Threading.h" GAMEHUB_HAS_CPPWINRT_THREADING)
     check_include_file_cxx("winrt/Windows.Storage.h" GAMEHUB_HAS_CPPWINRT_STORAGE)
-    if(GAMEHUB_HAS_CPPWINRT_BASE AND GAMEHUB_HAS_CPPWINRT_FOUNDATION AND GAMEHUB_HAS_CPPWINRT_CORE AND
-       GAMEHUB_HAS_CPPWINRT_THREADING AND GAMEHUB_HAS_CPPWINRT_STORAGE)
+    if(GAMEHUB_HAS_CPPWINRT_BASE AND GAMEHUB_HAS_CPPWINRT_FOUNDATION AND
+       GAMEHUB_HAS_CPPWINRT_CORE AND GAMEHUB_HAS_CPPWINRT_THREADING AND
+       GAMEHUB_HAS_CPPWINRT_STORAGE)
         target_compile_definitions(gamehub_winrt PRIVATE GAMEHUB_HAS_CPPWINRT=1)
+    else()
+        message(WARNING "C++/WinRT requested but required headers are missing; WinRT adapter will report BackendUnavailable.")
     endif()
 endif()
 
