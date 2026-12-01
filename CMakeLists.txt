@@ -56,6 +56,7 @@ add_library(gamehub_wine_host STATIC
     src/runtime/wine/WineApiSetResolver.cpp
     src/runtime/wine/WineGuestModuleRegistry.cpp
     src/runtime/wine/WineGuestImportResolver.cpp
+    src/runtime/wine/WineGuestForwarderResolver.cpp
     src/runtime/wine/WineGuestBootstrap.cpp
 )
 target_include_directories(gamehub_wine_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -138,6 +139,10 @@ add_test(NAME gamehub-wine-module-registry-tests COMMAND gamehub-wine-module-reg
 add_executable(gamehub-wine-import-resolver-tests tests/WineGuestImportResolverTests.cpp)
 target_link_libraries(gamehub-wine-import-resolver-tests PRIVATE gamehub_wine_host)
 add_test(NAME gamehub-wine-import-resolver-tests COMMAND gamehub-wine-import-resolver-tests)
+
+add_executable(gamehub-wine-forwarder-tests tests/WineGuestForwarderResolverTests.cpp)
+target_link_libraries(gamehub-wine-forwarder-tests PRIVATE gamehub_wine_host)
+add_test(NAME gamehub-wine-forwarder-tests COMMAND gamehub-wine-forwarder-tests)
 
 add_executable(gamehub-wine-bootstrap-tests tests/WineGuestBootstrapTests.cpp)
 target_link_libraries(gamehub-wine-bootstrap-tests PRIVATE gamehub_wine_host gamehub_pe)
