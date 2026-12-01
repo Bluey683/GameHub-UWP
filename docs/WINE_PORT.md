@@ -38,6 +38,17 @@ Added `src/runtime/wine/WineThreading.h/.cpp`:
 
 The implementation currently uses the C++ standard-library threading primitives. This is a development abstraction, not a claim that all required Wine pthread semantics or Xbox UWP threading behavior are satisfied. It does not implement POSIX pthreads, signals, process semantics, or guest-thread scheduling. Xbox UWP compilation and runtime behavior still need validation. The CMake target `gamehub-wine-threading-tests` was added but has not yet been built or run.
 
+### File descriptors and I/O milestone
+
+Added `src/runtime/wine/WineFileDescriptors.h/.cpp`:
+- descriptor-style `Open`, `Read`, `Write`, `Close`, and `CloseAll`;
+- Windows backend uses `CreateFile2`, `ReadFile`, `WriteFile`, and `CloseHandle`;
+- callers provide the package app-data directory (normally the WinRT `ApplicationData::Current().LocalFolder().Path()`);
+- only leaf filenames are accepted; absolute paths, separators, drive-colon syntax, dot entries, and control characters are rejected;
+- non-Windows builds return `BackendUnavailable`.
+
+This is a narrow app-data file adapter, not a complete POSIX file-descriptor implementation: it has no pipes, sockets, inheritance, asynchronous I/O, seek/append API, or Wine fd-server semantics. The Xbox UWP availability of the selected Win32 file APIs and the package LocalFolder path must be validated on-device. The CMake target `gamehub-wine-file-tests` was added but has not yet been built or run.
+
 ## Proposed version baseline
 
 Evaluate upstream Wine 11.0 first. Its release notes describe the new WoW64 architecture as fully supported, allowing 32-bit Windows applications to run in a 64-bit host environment. This is a useful PE32-on-x64 baseline, but it does not prove compatibility with Xbox or UWP.
@@ -72,7 +83,7 @@ GameHub/
 
 ## Implementation phases
 
-1. **Host feasibility spike**: define the WineHost capability contract, read/write virtual-memory adapter, and basic thread/synchronization wrappers (scaffolds added); validate the exact APIs and behavior in the Xbox UWP package. Record each unsupported requirement.
+1. **Host feasibility spike**: define the WineHost capability contract, read/write virtual-memory adapter, basic thread/synchronization wrappers, and app-data file descriptor I/O (scaffolds added); validate the exact APIs and behavior in the Xbox UWP package. Record each unsupported requirement.
 2. **Wine source/build spike on a normal Windows or Linux development host**: pin an upstream commit/release and build the upstream components in their supported host environment. This is a development experiment, not an Xbox package.
 3. **Host adaptation prototype**: define the narrow WineHost interface and implement only facilities proven available in the Xbox app sandbox.
 4. **Minimal runtime test**: attempt a non-graphical Wine test program only after the host layer exists. Capture logs and unsupported API results.
