@@ -259,6 +259,59 @@ WinRtResult WinRtPlatform::NormalizeUri(std::wstring_view uri) const noexcept {
 #endif
 }
 
+WinRtResult WinRtPlatform::GetPackageInfo(WinRtPackageInfo& output) const noexcept {
+    output = {};
+    if (!initialized_) return {WinRtStatus::NotInitialized, {}, L"Initialize WinRT first."};
+    if (std::this_thread::get_id() != owner_thread_)
+        return {WinRtStatus::WrongThread, {}, L"Read package identity on the initializing thread."};
+#if defined(GAMEHUB_HAS_CPPWINRT)
+    try {
+        const auto package = winrt::Windows::ApplicationModel::Package::Current();
+        const auto id = package.Id();
+        const auto family = id.FamilyName();
+        const auto full = id.FullName();
+        const auto publisher = id.PublisherId();
+        const auto display = package.DisplayName();
+        output.family_name.assign(family.c_str(), family.size());
+        output.full_name.assign(full.c_str(), full.size());
+        output.publisher_id.assign(publisher.c_str(), publisher.size());
+        output.display_name.assign(display.c_str(), display.size());
+        return {WinRtStatus::Success, {}, {}};
+    } catch (const winrt::hresult_error& e) {
+        return {WinRtStatus::InitializationFailed, {}, e.message().c_str()};
+    } catch (...) {
+        return {WinRtStatus::InitializationFailed, {}, L"Unable to read UWP package identity."};
+    }
+#else
+    return {WinRtStatus::BackendUnavailable, {}, L"Package identity backend unavailable."};
+#endif
+}
+
+WinRtResult WinRtPlatform::GetApplicationDataPaths(WinRtApplicationDataPaths& output) const noexcept {
+    output = {};
+    if (!initialized_) return {WinRtStatus::NotInitialized, {}, L"Initialize WinRT first."};
+    if (std::this_thread::get_id() != owner_thread_)
+        return {WinRtStatus::WrongThread, {}, L"Read ApplicationData paths on the initializing thread."};
+#if defined(GAMEHUB_HAS_CPPWINRT)
+    try {
+        const auto data = winrt::Windows::Storage::ApplicationData::Current();
+        const auto local = data.LocalFolder().Path();
+        const auto roaming = data.RoamingFolder().Path();
+        const auto temporary = data.TemporaryFolder().Path();
+        output.local_folder.assign(local.c_str(), local.size());
+        output.roaming_folder.assign(roaming.c_str(), roaming.size());
+        output.temporary_folder.assign(temporary.c_str(), temporary.size());
+        return {WinRtStatus::Success, {}, {}};
+    } catch (const winrt::hresult_error& e) {
+        return {WinRtStatus::InitializationFailed, {}, e.message().c_str()};
+    } catch (...) {
+        return {WinRtStatus::InitializationFailed, {}, L"Unable to read UWP ApplicationData paths."};
+    }
+#else
+    return {WinRtStatus::BackendUnavailable, {}, L"ApplicationData backend unavailable."};
+#endif
+}
+
 AsyncOperationId WinRtPlatform::ReadLocalFileAsync(std::wstring file_name, AsyncCompletion completion) noexcept {
     if (!IsSafeLeafName(file_name) || !completion) return 0;
     return StartAsync([name = std::move(file_name)](const auto& cancelled) {
