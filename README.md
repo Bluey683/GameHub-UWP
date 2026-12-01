@@ -22,7 +22,7 @@ The PE inspector parses executable metadata only; it does not map, execute, or J
 
 - `src/pe/`: bounds-checked PE32 / PE32+ metadata parser.
 - `src/runtime/jit/`: policy-gated x86/x64 JIT orchestration scaffold.
-- `src/platform/winrt/`: optional C++/WinRT platform adapter; reports unavailable when C++/WinRT headers are not present.
+- `src/platform/winrt/`: optional C++/WinRT platform adapter with CoreDispatcher scheduling and cancellable thread-pool operations; reports unavailable when required C++/WinRT headers are not present.
 - `tools/pe-inspect/`: host-side command-line inspection tool for development and tests.
 - `docs/ARCHITECTURE.md`: component boundaries and Xbox implementation plan.
 - `docs/WINE_PORT.md`: Wine port feasibility, host requirements, and integration milestones.
