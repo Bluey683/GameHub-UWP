@@ -80,6 +80,16 @@ Added `WineExceptionBoundary.h/.cpp` and `WineSignalRouter.h/.cpp`:
 
 This is deliberately not POSIX signal emulation. It does not catch access violations/SEH, install global exception filters, translate CPU faults, or deliver asynchronous OS signals. The queue is cooperative and must be polled by the host. Full Wine signal and exception semantics remain unimplemented and may not be available in Xbox UWP. CMake test targets `gamehub-wine-exception-tests` and `gamehub-wine-signal-tests` were added but have not been built or run.
 
+### PE32/PE64 guest-process lifecycle milestone
+
+Added `src/runtime/wine/WineGuestProcess.h/.cpp` and `tests/WineGuestProcessTests.cpp`:
+- validates the PE machine/format pair for I386 PE32 and AMD64 PE32+;
+- registers a bounded-by-memory process metadata record with a unique ID, architecture, image name, entry-point RVA, and image size;
+- exposes query/list operations and explicit lifecycle transitions for stop, exit, and failure;
+- `Start` intentionally returns `ProcessBackendUnavailable` and leaves the record in `Prepared` because no guest PE loader, import resolver, address-space mapper, CPU context, or execution backend exists.
+
+This is process bookkeeping only, not process creation in the Windows/Wine sense. It does not launch arbitrary EXE files, map PE sections, resolve imports, create guest threads, implement WoW64, or run x86/x64 code. The CMake target `gamehub-wine-process-tests` was added; tests have not yet been built or run. The manager is currently intended for single-threaded orchestration and is not internally synchronized.
+
 ## Proposed version baseline
 
 Evaluate upstream Wine 11.0 first. Its release notes describe the new WoW64 architecture as fully supported, allowing 32-bit Windows applications to run in a 64-bit host environment. This is a useful PE32-on-x64 baseline, but it does not prove compatibility with Xbox or UWP.
