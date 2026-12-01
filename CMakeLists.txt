@@ -10,19 +10,14 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_library(gamehub_pe STATIC
-    src/pe/PeImage.cpp
-)
-target_include_directories(gamehub_pe PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/src
-)
+add_library(gamehub_pe STATIC src/pe/PeImage.cpp)
+target_include_directories(gamehub_pe PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 add_library(gamehub_jit STATIC
     src/runtime/jit/JitEngine.cpp
+    src/runtime/jit/X86Decoder.cpp
 )
-target_include_directories(gamehub_jit PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/src
-)
+target_include_directories(gamehub_jit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 if(MSVC)
     target_compile_options(gamehub_pe PRIVATE /W4 /permissive- /EHsc)
@@ -32,12 +27,14 @@ else()
     target_compile_options(gamehub_jit PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
 endif()
 
-add_executable(pe-inspect
-    tools/pe-inspect/main.cpp
-)
+add_executable(pe-inspect tools/pe-inspect/main.cpp)
 target_link_libraries(pe-inspect PRIVATE gamehub_pe)
 
 enable_testing()
 add_executable(gamehub-jit-tests tests/JitEngineTests.cpp)
 target_link_libraries(gamehub-jit-tests PRIVATE gamehub_jit)
 add_test(NAME gamehub-jit-tests COMMAND gamehub-jit-tests)
+
+add_executable(gamehub-x86-decoder-tests tests/X86DecoderTests.cpp)
+target_link_libraries(gamehub-x86-decoder-tests PRIVATE gamehub_jit)
+add_test(NAME gamehub-x86-decoder-tests COMMAND gamehub-x86-decoder-tests)
