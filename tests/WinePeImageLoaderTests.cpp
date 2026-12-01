@@ -127,7 +127,7 @@ int main() {
     LoadedPeImage no_reloc{};
     no_reloc.base = relocation_image.data();
     no_reloc.size = relocation_image.size();
-    no_reloc.format = pe::Format::Pe64;
+    no_reloc.format = pe::Format::Pe32Plus;
     no_reloc.preferred_image_base = 0x140000000ULL;
     assert(WinePeImageLoader::ApplyRelocations(no_reloc, 0x140001000ULL) ==
            PeLoadStatus::RelocationRequired);
