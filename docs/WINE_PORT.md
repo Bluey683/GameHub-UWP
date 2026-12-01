@@ -190,3 +190,13 @@ This pipeline does **not** allocate the guest stack, load dependent DLLs, invoke
 
 
 For desktop Windows CI, the C++/WinRT adapter is disabled by default so SDK header presence alone cannot accidentally enable an unsupported projection build. Windows Store/UWP toolchains enable `GAMEHUB_ENABLE_CPPWINRT` automatically; other builds can set `-DGAMEHUB_ENABLE_CPPWINRT=ON` when a complete C++/WinRT header set is installed.
+
+
+### Executable bootstrap and CI artifact
+
+The repository now builds a native `gamehub-wine` executable:
+- `gamehub-wine --version` and `--help` provide a runnable entry point;
+- `gamehub-wine --inspect <file.exe|file.dll>` parses PE32/PE32+ headers and prints architecture, image base, entry-point RVA, image size, and section count;
+- `gamehub-wine --launch <file.exe>` performs the same validation, then exits with a clear `launch unavailable` diagnostic until the guest CPU execution backend and audited Win32 API bridge exist.
+
+GitHub Actions builds and tests this executable on Windows and Ubuntu, then publishes the platform-specific executable as a workflow artifact. The Windows artifact contains `gamehub-wine.exe`. This is a real bootstrap/diagnostic executable, not yet a runnable Wine compatibility layer; it does not execute arbitrary Windows applications.
