@@ -57,8 +57,9 @@ ParseResult inspect_file(const std::filesystem::path& path) {
     }
     stream.seekg(0, std::ios::beg);
 
-    std::vector<std::uint8_t> bytes(
-        std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>());
+    const auto file_begin = std::istreambuf_iterator<char>(stream);
+    const auto file_end = std::istreambuf_iterator<char>();
+    std::vector<std::uint8_t> bytes(file_begin, file_end);
     if (bytes.size() < 64) return failure("File is too small for a DOS header.");
 
     std::uint16_t mz{};
