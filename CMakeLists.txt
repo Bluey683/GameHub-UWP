@@ -105,6 +105,17 @@ target_link_libraries(gamehub-wine PRIVATE gamehub_pe gamehub_wine_host)
 
 enable_testing()
 
+add_library(gamehub_experience STATIC src/app/GameHubExperience.cpp)
+target_include_directories(gamehub_experience PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+if(MSVC)
+    target_compile_options(gamehub_experience PRIVATE /W4 /permissive- /EHsc)
+else()
+    target_compile_options(gamehub_experience PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+endif()
+add_executable(gamehub-experience-tests tests/GameHubExperienceTests.cpp)
+target_link_libraries(gamehub-experience-tests PRIVATE gamehub_experience)
+add_test(NAME gamehub-experience-tests COMMAND gamehub-experience-tests)
+
 add_test(NAME gamehub-wine-runner-version COMMAND gamehub-wine --version)
 add_executable(gamehub-wine-host-tests tests/WineHostTests.cpp)
 target_link_libraries(gamehub-wine-host-tests PRIVATE gamehub_wine_host)
