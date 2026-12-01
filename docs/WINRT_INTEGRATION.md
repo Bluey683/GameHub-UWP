@@ -10,6 +10,8 @@ The initial adapter lives in `src/platform/winrt/` and deliberately exposes a pl
 - Return `BackendUnavailable` on builds without the required C++/WinRT headers.
 - Capture the current thread's `CoreWindow.Dispatcher`.
 - Queue callbacks through `CoreDispatcher.RunAsync` without synchronously blocking the UI thread.
+- Start worker operations through `Windows.System.Threading.ThreadPool` and receive completion results.
+- Request cancellation by operation ID; work cooperatively checks a cancellation predicate.
 
 The public header does not expose projected WinRT types. This keeps the rest of GameHub independent of the C++/WinRT projection and allows host-side builds to compile the adapter stub.
 
@@ -22,6 +24,9 @@ On Windows, provide the C++/WinRT headers (normally through the Windows SDK / C+
 - Initialize and shut down on the same thread.
 - Capture the dispatcher on the thread that owns the current `CoreWindow`.
 - `DispatchToUi` only queues work; its success result means the callback was accepted for scheduling, not that it has completed.
+- `StartAsync` returns an operation ID (zero means startup failed); completion runs on a worker/completion thread and must be sent to the UI with `DispatchToUi` before touching UI state.
+- Cancellation is cooperative: `CancelAsync` requests WinRT cancellation and flips the predicate, but the work function must poll `is_cancelled()` and stop promptly. Cancellation is not forced thread termination.
+- The completion callback is invoked once by the WinRT completion handler, with success, cancellation, or failure status.
 - Exceptions thrown by a dispatched callback are contained at the callback boundary; production code should report errors through its own logging/error channel.
 - Do not call `Shutdown()` while projected WinRT objects from that apartment are still in use.
 - Use a dispatcher/async bridge for UI-thread-bound work; do not block the CoreWindow thread waiting for asynchronous WinRT operations.
@@ -33,8 +38,7 @@ This adapter does not grant additional capabilities and does not bypass package 
 
 ## Next milestones
 
-1. Add an async operation completion bridge with cancellation and error propagation.
-2. Add package-safe StorageFolder/StorageFile access under permitted locations.
-3. Add CoreWindow lifecycle and input integration.
-4. Add API-contract/capability checks for each Xbox-specific service.
-5. Add Xbox UWP packaging and on-device smoke tests.
+1. Add package-safe StorageFolder/StorageFile access under permitted locations.
+2. Add CoreWindow lifecycle and input integration.
+3. Add API-contract/capability checks for each Xbox-specific service.
+4. Add Xbox UWP packaging and on-device smoke tests.
