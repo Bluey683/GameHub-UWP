@@ -152,7 +152,7 @@ PeLoadStatus WinePeImageLoader::ApplyRelocations(
                 return PeLoadStatus::InvalidRelocationDirectory;
             const std::uint16_t type = static_cast<std::uint16_t>(item >> 12U);
             const std::uint32_t offset = item & 0x0FFFU;
-            if (page_rva > UINT32_MAX - offset)
+            if (page_rva > 0xFFFFFFFFU - offset)
                 return PeLoadStatus::InvalidRelocationDirectory;
             const std::uint32_t target = page_rva + offset;
             if (type == 0) continue; // IMAGE_REL_BASED_ABSOLUTE padding
