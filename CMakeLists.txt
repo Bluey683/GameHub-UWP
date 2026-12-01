@@ -38,6 +38,8 @@ add_library(gamehub_wine_host STATIC
     src/runtime/wine/WineSignalRouter.cpp
     src/runtime/wine/WineGuestProcess.cpp
     src/runtime/wine/WinePeImageLoader.cpp
+    src/runtime/wine/WineCpuContext.cpp
+    src/runtime/wine/WineJitBridge.cpp
 )
 target_include_directories(gamehub_wine_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 if(WIN32)
@@ -94,6 +96,14 @@ add_test(NAME gamehub-wine-signal-tests COMMAND gamehub-wine-signal-tests)
 add_executable(gamehub-wine-pe-loader-tests tests/WinePeImageLoaderTests.cpp)
 target_link_libraries(gamehub-wine-pe-loader-tests PRIVATE gamehub_wine_host gamehub_pe)
 add_test(NAME gamehub-wine-pe-loader-tests COMMAND gamehub-wine-pe-loader-tests)
+
+add_executable(gamehub-wine-cpu-context-tests tests/WineCpuContextTests.cpp)
+target_link_libraries(gamehub-wine-cpu-context-tests PRIVATE gamehub_wine_host)
+add_test(NAME gamehub-wine-cpu-context-tests COMMAND gamehub-wine-cpu-context-tests)
+
+add_executable(gamehub-wine-jit-bridge-tests tests/WineJitBridgeTests.cpp)
+target_link_libraries(gamehub-wine-jit-bridge-tests PRIVATE gamehub_wine_host gamehub_jit)
+add_test(NAME gamehub-wine-jit-bridge-tests COMMAND gamehub-wine-jit-bridge-tests)
 
 add_executable(gamehub-wine-process-tests tests/WineGuestProcessTests.cpp)
 target_link_libraries(gamehub-wine-process-tests PRIVATE gamehub_wine_host gamehub_pe)
