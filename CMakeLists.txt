@@ -16,6 +16,7 @@ target_include_directories(gamehub_pe PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 add_library(gamehub_jit STATIC
     src/runtime/jit/JitEngine.cpp
     src/runtime/jit/X86Decoder.cpp
+    src/runtime/jit/X64Emitter.cpp
 )
 target_include_directories(gamehub_jit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
@@ -38,3 +39,7 @@ add_test(NAME gamehub-jit-tests COMMAND gamehub-jit-tests)
 add_executable(gamehub-x86-decoder-tests tests/X86DecoderTests.cpp)
 target_link_libraries(gamehub-x86-decoder-tests PRIVATE gamehub_jit)
 add_test(NAME gamehub-x86-decoder-tests COMMAND gamehub-x86-decoder-tests)
+
+add_executable(gamehub-x64-emitter-tests tests/X64EmitterTests.cpp)
+target_link_libraries(gamehub-x64-emitter-tests PRIVATE gamehub_jit)
+add_test(NAME gamehub-x64-emitter-tests COMMAND gamehub-x64-emitter-tests)
