@@ -16,9 +16,10 @@ int main() {
     WineSocketStatus status = WineSocketStatus::Success;
     assert(sockets.ConnectIpv4(999, "bad", 80) == WineSocketStatus::InvalidAddress);
     assert(sockets.ConnectIpv4(999, "127.0.0.1", 0) == WineSocketStatus::InvalidPort);
-    assert(sockets.Send(999, nullptr, 1, *new std::size_t(0)) ==
+    std::size_t transferred = 0;
+    assert(sockets.Send(999, nullptr, 1, transferred) ==
            WineSocketStatus::InvalidBuffer);
-    assert(sockets.Receive(999, nullptr, 1, *new std::size_t(0)) ==
+    assert(sockets.Receive(999, nullptr, 1, transferred) ==
            WineSocketStatus::InvalidBuffer);
     assert(sockets.Close(999) == (WineSockets::IsBackendAvailable()
         ? WineSocketStatus::InvalidHandle
