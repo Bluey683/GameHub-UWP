@@ -1,0 +1,31 @@
+cmake_minimum_required(VERSION 3.20)
+
+project(GameHubUWP
+    VERSION 0.1.0
+    DESCRIPTION "GameHub Xbox UWP research project"
+    LANGUAGES CXX
+)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+add_library(gamehub_pe STATIC
+    src/pe/PeImage.cpp
+)
+target_include_directories(gamehub_pe PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+if(MSVC)
+    target_compile_options(gamehub_pe PRIVATE /W4 /permissive- /EHsc)
+else()
+    target_compile_options(gamehub_pe PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+endif()
+
+add_executable(pe-inspect
+    tools/pe-inspect/main.cpp
+)
+target_link_libraries(pe-inspect PRIVATE gamehub_pe)
+
+enable_testing()
