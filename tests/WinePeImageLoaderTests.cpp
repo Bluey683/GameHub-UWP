@@ -101,6 +101,29 @@ int main() {
     std::memcpy(&iat, import_image.data() + 0x1C0, sizeof(iat));
     assert(iat == 0x12345678);
 
+    // RVA-based PE delay-import descriptor and thunk resolution.
+    std::array<std::uint8_t, 0x500> delay_image{};
+    Put<std::uint32_t>(delay_image.data(), 0x100, 1);       // dlattrRva
+    Put<std::uint32_t>(delay_image.data(), 0x104, 0x180);   // DLL name RVA
+    Put<std::uint32_t>(delay_image.data(), 0x10C, 0x1C0);   // IAT RVA
+    Put<std::uint32_t>(delay_image.data(), 0x110, 0x1A0);   // INT RVA
+    std::memcpy(delay_image.data() + 0x180, "sample.dll", 11);
+    Put<std::uint32_t>(delay_image.data(), 0x1A0, 0x1E0);
+    Put<std::uint32_t>(delay_image.data(), 0x1A4, 0);
+    Put<std::uint16_t>(delay_image.data(), 0x1E0, 0);
+    std::memcpy(delay_image.data() + 0x1E2, "ImportedFunction", 17);
+    LoadedPeImage delay{};
+    delay.base = delay_image.data();
+    delay.size = delay_image.size();
+    delay.format = pe::Format::Pe32;
+    delay.delay_import_rva = 0x100;
+    delay.delay_import_size = 64; // descriptor plus zero terminator
+    assert(WinePeImageLoader::ResolveDelayImports(delay, ResolveTestImport, nullptr) ==
+           PeLoadStatus::Success);
+    std::uint32_t delay_iat{};
+    std::memcpy(&delay_iat, delay_image.data() + 0x1C0, sizeof(delay_iat));
+    assert(delay_iat == 0x12345678);
+
     LoadedPeImage no_reloc{};
     no_reloc.base = relocation_image.data();
     no_reloc.size = relocation_image.size();
