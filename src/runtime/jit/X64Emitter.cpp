@@ -80,4 +80,19 @@ X64TranslationResult TranslateBasicToX64(
     result.success = true;
     return result;
 }
+
+bool BasicX64JitBackend::Compile(GuestArchitecture architecture,
+                                 std::span<const std::uint8_t> guest_code,
+                                 std::vector<std::uint8_t>& host_code,
+                                 std::string& error) {
+    host_code.clear();
+    error.clear();
+    auto translated = TranslateBasicToX64(architecture, guest_code);
+    if (!translated.success) {
+        error = translated.error;
+        return false;
+    }
+    host_code = std::move(translated.machine_code);
+    return !host_code.empty();
+}
 } // namespace gamehub::jit
