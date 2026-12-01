@@ -7,15 +7,15 @@ int main() {
     WineGuestModuleLoadCoordinator coordinator;
     GuestModuleLoadInfo info;
 
-    assert(coordinator.BeginLoad("Game.exe", true) ==
+    assert(coordinator.BeginLoad("Game.dll", true) ==
            GuestModuleCoordinatorStatus::Success);
-    assert(coordinator.AddDependency("game.exe", "KERNELBASE", true) ==
+    assert(coordinator.AddDependency("game.dll", "KERNELBASE", true) ==
            GuestModuleCoordinatorStatus::Success);
-    assert(coordinator.AddDependency("game.exe", "../outside.dll", true) ==
+    assert(coordinator.AddDependency("game.dll", "../outside.dll", true) ==
            GuestModuleCoordinatorStatus::InvalidModuleName);
-    assert(coordinator.AddDependency("game.exe", "kernel32.dll", false) ==
+    assert(coordinator.AddDependency("game.dll", "kernel32.dll", false) ==
            GuestModuleCoordinatorStatus::UnauthorizedModule);
-    assert(coordinator.CompleteLoad("game.exe") ==
+    assert(coordinator.CompleteLoad("game.dll") ==
            GuestModuleCoordinatorStatus::InvalidState);
 
     assert(coordinator.BeginLoad("kernelbase.dll", true) ==
@@ -24,14 +24,14 @@ int main() {
            GuestModuleCoordinatorStatus::DependencyCycle);
     assert(coordinator.CompleteLoad("kernelbase.dll") ==
            GuestModuleCoordinatorStatus::Success);
-    assert(coordinator.CompleteLoad("game.exe") ==
+    assert(coordinator.CompleteLoad("game.dll") ==
            GuestModuleCoordinatorStatus::Success);
 
     assert(coordinator.FindModule("GAME", info));
-    assert(info.name == "game.exe");
+    assert(info.name == "game.dll");
     assert(info.state == GuestModuleLoadState::Loaded);
     assert(info.dependency_count == 1);
-    assert(coordinator.BeginLoad("game.exe", true) ==
+    assert(coordinator.BeginLoad("game.dll", true) ==
            GuestModuleCoordinatorStatus::Success);
     assert(coordinator.ModuleCount() == 2);
 
