@@ -2,6 +2,7 @@
 
 #include <climits>
 #include <limits>
+#include <string_view>
 
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
@@ -27,16 +28,31 @@ bool WineSockets::IsBackendAvailable() noexcept {
 }
 
 bool WineSockets::IsValidIpv4(const char* address) noexcept {
-#if defined(_WIN32)
-    if (address == nullptr || address[0] == '\0') {
+    if (address == nullptr || address[0] == '\\0') {
         return false;
     }
-    IN_ADDR parsed{};
-    return ::InetPtonA(AF_INET, address, &parsed) == 1;
-#else
-    (void)address;
-    return false;
-#endif
+    const std::string_view input(address);
+    std::size_t position = 0;
+    unsigned int octets = 0;
+    for (int part = 0; part < 4; ++part) {
+        if (position >= input.size()) return false;
+        unsigned int value = 0;
+        std::size_t digits = 0;
+        while (position < input.size() && input[position] >= '0' &&
+               input[position] <= '9') {
+            value = value * 10U +
+                static_cast<unsigned int>(input[position] - '0');
+            if (value > 255U || ++digits > 3U) return false;
+            ++position;
+        }
+        if (digits == 0) return false;
+        ++octets;
+        if (part < 3) {
+            if (position >= input.size() || input[position] != '.') return false;
+            ++position;
+        }
+    }
+    return octets == 4U && position == input.size();
 }
 
 WineSockets::Entry* WineSockets::Find(WineSocketHandle socket) noexcept {
