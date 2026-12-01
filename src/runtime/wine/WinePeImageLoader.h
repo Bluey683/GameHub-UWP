@@ -14,7 +14,7 @@ enum class PeLoadStatus : std::uint8_t {
     Success, InvalidArgument, ImageTooLarge, InvalidEntryPoint,
     InvalidSection, OverlappingSections, AllocationFailed, BackendUnavailable,
     InvalidRelocationDirectory, UnsupportedRelocation, RelocationRequired,
-    InvalidImportDirectory, ImportResolutionFailed, AddressOutOfRange
+    InvalidImportDirectory, InvalidExportDirectory, ImportResolutionFailed, AddressOutOfRange
 };
 
 struct LoadedPeImage {
@@ -26,12 +26,22 @@ struct LoadedPeImage {
     std::uint64_t preferred_image_base{};
     std::uint32_t relocation_rva{};
     std::uint32_t relocation_size{};
+    std::uint32_t export_rva{};
+    std::uint32_t export_size{};
     std::uint32_t import_rva{};
     std::uint32_t import_size{};
     std::uint32_t delay_import_rva{};
     std::uint32_t delay_import_size{};
     std::uint32_t tls_rva{};
     std::uint32_t tls_size{};
+};
+
+struct PeExportSymbol {
+    std::string_view name;
+    std::uint32_t ordinal{};
+    std::uint32_t function_rva{};
+    bool forwarded{};
+    std::string_view forwarder;
 };
 
 struct PeImportSymbol {
@@ -56,6 +66,10 @@ public:
         LoadedPeImage& output) noexcept;
     [[nodiscard]] static PeLoadStatus ApplyRelocations(
         LoadedPeImage& image, std::uint64_t guest_load_address) noexcept;
+    // Reads the mapped export directory only. Forwarders are reported as metadata;
+    // callers must resolve them through an explicit module policy.
+    [[nodiscard]] static PeLoadStatus InspectExports(
+        const LoadedPeImage& image, std::vector<PeExportSymbol>& exports) noexcept;
     [[nodiscard]] static PeLoadStatus ResolveImports(
         LoadedPeImage& image, PeImportResolver resolver, void* context) noexcept;
     [[nodiscard]] static PeLoadStatus ResolveDelayImports(
