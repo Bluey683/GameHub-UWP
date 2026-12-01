@@ -40,6 +40,7 @@ add_library(gamehub_wine_host STATIC
     src/runtime/wine/WinePeImageLoader.cpp
     src/runtime/wine/WineCpuContext.cpp
     src/runtime/wine/WineJitBridge.cpp
+    src/runtime/wine/WineApiSetResolver.cpp
 )
 target_include_directories(gamehub_wine_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 if(WIN32)
@@ -104,6 +105,10 @@ add_test(NAME gamehub-wine-cpu-context-tests COMMAND gamehub-wine-cpu-context-te
 add_executable(gamehub-wine-jit-bridge-tests tests/WineJitBridgeTests.cpp)
 target_link_libraries(gamehub-wine-jit-bridge-tests PRIVATE gamehub_wine_host gamehub_jit)
 add_test(NAME gamehub-wine-jit-bridge-tests COMMAND gamehub-wine-jit-bridge-tests)
+
+add_executable(gamehub-wine-api-set-tests tests/WineApiSetResolverTests.cpp)
+target_link_libraries(gamehub-wine-api-set-tests PRIVATE gamehub_wine_host)
+add_test(NAME gamehub-wine-api-set-tests COMMAND gamehub-wine-api-set-tests)
 
 add_executable(gamehub-wine-process-tests tests/WineGuestProcessTests.cpp)
 target_link_libraries(gamehub-wine-process-tests PRIVATE gamehub_wine_host gamehub_pe)
