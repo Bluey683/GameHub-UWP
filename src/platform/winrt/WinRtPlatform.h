@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -17,7 +18,10 @@ enum class WinRtStatus {
     InvalidArgument,
     WrongThread,
     DispatcherUnavailable,
-    DispatchFailed
+    DispatchFailed,
+    AsyncFailed,
+    Cancelled,
+    InvalidOperation
 };
 
 struct WinRtResult {
@@ -29,6 +33,10 @@ struct WinRtResult {
         return status == WinRtStatus::Success;
     }
 };
+
+using AsyncOperationId = std::uint64_t;
+using AsyncWork = std::function<WinRtResult(const std::function<bool()>& is_cancelled)>;
+using AsyncCompletion = std::function<void(WinRtResult)>;
 
 // Apartment and dispatcher operations must respect their owning thread.
 class WinRtPlatform final {
@@ -43,18 +51,20 @@ public:
     [[nodiscard]] WinRtResult Shutdown() noexcept;
     [[nodiscard]] bool IsInitialized() const noexcept;
 
-    // Captures the current CoreWindow dispatcher. Call from the UI/CoreWindow thread.
     [[nodiscard]] WinRtResult CaptureCurrentThreadDispatcher() noexcept;
-
-    // Schedules work on the captured UI dispatcher; it never blocks waiting for it.
     [[nodiscard]] WinRtResult DispatchToUi(std::function<void()> callback) const noexcept;
 
-    // Creates a Windows.Foundation.Uri and returns its canonical AbsoluteUri.
+    // Starts work on the WinRT thread pool. The work function must periodically
+    // call is_cancelled() and return WinRtStatus::Cancelled when appropriate.
+    // Completion is called on a worker/completion thread, not the UI thread.
+    [[nodiscard]] AsyncOperationId StartAsync(AsyncWork work, AsyncCompletion completion) noexcept;
+    [[nodiscard]] WinRtResult CancelAsync(AsyncOperationId operation_id) noexcept;
+
     [[nodiscard]] WinRtResult NormalizeUri(std::wstring_view uri) const noexcept;
 
 private:
     struct Impl;
-    std::unique_ptr<Impl> impl_;
+    std::shared_ptr<Impl> impl_;
     bool initialized_{false};
     std::thread::id owner_thread_{};
 };
