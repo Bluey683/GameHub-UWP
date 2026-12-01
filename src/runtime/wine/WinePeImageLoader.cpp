@@ -127,6 +127,8 @@ PeLoadStatus WinePeImageLoader::Load(
     output.preferred_image_base = metadata.image_base;
     output.relocation_rva = metadata.relocation_rva;
     output.relocation_size = metadata.relocation_size;
+    output.export_rva = metadata.export_rva;
+    output.export_size = metadata.export_size;
     output.import_rva = metadata.import_rva;
     output.import_size = metadata.import_size;
     output.delay_import_rva = metadata.delay_import_rva;
@@ -194,6 +196,85 @@ PeLoadStatus WinePeImageLoader::ApplyRelocations(
     }
     return cursor == directory_end ? PeLoadStatus::Success
                                    : PeLoadStatus::InvalidRelocationDirectory;
+}
+
+PeLoadStatus WinePeImageLoader::InspectExports(
+    const LoadedPeImage& image, std::vector<PeExportSymbol>& exports) noexcept {
+    exports.clear();
+    if (image.base == nullptr || image.size == 0)
+        return PeLoadStatus::InvalidArgument;
+    if (image.export_rva == 0 && image.export_size == 0)
+        return PeLoadStatus::Success;
+    if (image.export_rva == 0 || image.export_size < 40 ||
+        !RangeFits(image.size, image.export_rva, image.export_size))
+        return PeLoadStatus::InvalidExportDirectory;
+
+    const auto* data = static_cast<const std::uint8_t*>(image.base);
+    const std::size_t directory = image.export_rva;
+    std::uint32_t ordinal_base{}, function_count{}, name_count{};
+    std::uint32_t functions_rva{}, names_rva{}, ordinals_rva{};
+    if (!Read32(data, image.size, directory + 16, ordinal_base) ||
+        !Read32(data, image.size, directory + 20, function_count) ||
+        !Read32(data, image.size, directory + 24, name_count) ||
+        !Read32(data, image.size, directory + 28, functions_rva) ||
+        !Read32(data, image.size, directory + 32, names_rva) ||
+        !Read32(data, image.size, directory + 36, ordinals_rva))
+        return PeLoadStatus::InvalidExportDirectory;
+
+    // Counts and arrays are bounded before allocation or iteration.
+    if (function_count > image.size / 4U || name_count > image.size / 4U ||
+        !RangeFits(image.size, functions_rva, static_cast<std::size_t>(function_count) * 4U) ||
+        !RangeFits(image.size, names_rva, static_cast<std::size_t>(name_count) * 4U) ||
+        !RangeFits(image.size, ordinals_rva, static_cast<std::size_t>(name_count) * 2U) ||
+        ordinal_base > UINT32_MAX - function_count)
+        return PeLoadStatus::InvalidExportDirectory;
+
+    try {
+        exports.reserve(function_count);
+        std::vector<std::string_view> names(function_count);
+        for (std::uint32_t i = 0; i < name_count; ++i) {
+            std::uint32_t name_rva{};
+            std::uint16_t function_index{};
+            if (!Read32(data, image.size, names_rva + static_cast<std::size_t>(i) * 4U, name_rva) ||
+                !Read16(data, image.size, ordinals_rva + static_cast<std::size_t>(i) * 2U, function_index) ||
+                function_index >= function_count)
+                return PeLoadStatus::InvalidExportDirectory;
+            std::string_view name;
+            if (!ReadCString(data, image.size, name_rva, name) || !names[function_index].empty())
+                return PeLoadStatus::InvalidExportDirectory;
+            names[function_index] = name;
+        }
+
+        const std::size_t export_end = static_cast<std::size_t>(image.export_rva) + image.export_size;
+        for (std::uint32_t i = 0; i < function_count; ++i) {
+            std::uint32_t function_rva{};
+            if (!Read32(data, image.size, functions_rva + static_cast<std::size_t>(i) * 4U,
+                        function_rva))
+                return PeLoadStatus::InvalidExportDirectory;
+            if (function_rva == 0) continue; // Sparse ordinal slot.
+            if (function_rva >= image.size)
+                return PeLoadStatus::InvalidExportDirectory;
+
+            PeExportSymbol entry{};
+            entry.name = names[i];
+            entry.ordinal = ordinal_base + i;
+            entry.function_rva = function_rva;
+            if (function_rva >= image.export_rva &&
+                static_cast<std::size_t>(function_rva) < export_end) {
+                entry.forwarded = true;
+                if (!ReadCString(data, image.size, function_rva, entry.forwarder) ||
+                    entry.forwarder.empty() ||
+                    static_cast<std::size_t>(function_rva) >= export_end ||
+                    entry.forwarder.size() >= export_end - function_rva)
+                    return PeLoadStatus::InvalidExportDirectory;
+            }
+            exports.push_back(entry);
+        }
+    } catch (...) {
+        exports.clear();
+        return PeLoadStatus::AllocationFailed;
+    }
+    return PeLoadStatus::Success;
 }
 
 PeLoadStatus WinePeImageLoader::ResolveImports(
@@ -467,6 +548,7 @@ const char* GetPeLoadStatusName(PeLoadStatus status) noexcept {
     case PeLoadStatus::UnsupportedRelocation: return "unsupported-relocation";
     case PeLoadStatus::RelocationRequired: return "relocation-required";
     case PeLoadStatus::InvalidImportDirectory: return "invalid-import-directory";
+    case PeLoadStatus::InvalidExportDirectory: return "invalid-export-directory";
     case PeLoadStatus::ImportResolutionFailed: return "import-resolution-failed";
     case PeLoadStatus::AddressOutOfRange: return "address-out-of-range";
     }
