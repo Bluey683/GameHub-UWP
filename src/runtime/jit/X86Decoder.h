@@ -20,6 +20,8 @@ struct DecodedInstruction {
     X86Opcode opcode{};
     std::uint8_t length{};
     std::uint8_t register_index{};
+    std::uint8_t rm_register_index{};
+    bool operand64{};
     std::uint8_t modrm{};
     std::uint8_t sib{};
     bool has_modrm{};
