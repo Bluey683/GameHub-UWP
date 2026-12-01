@@ -117,6 +117,8 @@ PeLoadStatus WinePeImageLoader::Load(
     output.relocation_size = metadata.relocation_size;
     output.import_rva = metadata.import_rva;
     output.import_size = metadata.import_size;
+    output.delay_import_rva = metadata.delay_import_rva;
+    output.delay_import_size = metadata.delay_import_size;
     return PeLoadStatus::Success;
 }
 
@@ -261,6 +263,102 @@ PeLoadStatus WinePeImageLoader::ResolveImports(
         }
         if (!thunk_terminated) return PeLoadStatus::InvalidImportDirectory;
         descriptor += 20;
+    }
+    return terminated ? PeLoadStatus::Success : PeLoadStatus::InvalidImportDirectory;
+}
+
+
+PeLoadStatus WinePeImageLoader::ResolveDelayImports(
+    LoadedPeImage& image, PeImportResolver resolver, void* context) noexcept {
+    if (image.base == nullptr || image.size == 0 || resolver == nullptr)
+        return PeLoadStatus::InvalidArgument;
+    if (image.delay_import_rva == 0 && image.delay_import_size == 0)
+        return PeLoadStatus::Success;
+    if (image.delay_import_rva == 0 || image.delay_import_size < 32 ||
+        !RangeFits(image.size, image.delay_import_rva, image.delay_import_size))
+        return PeLoadStatus::InvalidImportDirectory;
+
+    auto* data = static_cast<std::uint8_t*>(image.base);
+    const std::size_t end = image.delay_import_rva + image.delay_import_size;
+    std::size_t descriptor = image.delay_import_rva;
+    const bool is64 = image.format == pe::Format::Pe32Plus;
+    const std::size_t width = is64 ? 8U : 4U;
+    bool terminated = false;
+
+    while (RangeFits(end, descriptor, 32)) {
+        std::uint32_t attributes{}, name_rva{}, module_handle_rva{}, iat_rva{};
+        std::uint32_t int_rva{}, bound_iat{}, unload_iat{}, timestamp{};
+        if (!Read32(data, image.size, descriptor, attributes) ||
+            !Read32(data, image.size, descriptor + 4, name_rva) ||
+            !Read32(data, image.size, descriptor + 8, module_handle_rva) ||
+            !Read32(data, image.size, descriptor + 12, iat_rva) ||
+            !Read32(data, image.size, descriptor + 16, int_rva) ||
+            !Read32(data, image.size, descriptor + 20, bound_iat) ||
+            !Read32(data, image.size, descriptor + 24, unload_iat) ||
+            !Read32(data, image.size, descriptor + 28, timestamp))
+            return PeLoadStatus::InvalidImportDirectory;
+        (void)module_handle_rva; (void)bound_iat; (void)unload_iat; (void)timestamp;
+
+        if (attributes == 0 && name_rva == 0 && iat_rva == 0 && int_rva == 0) {
+            terminated = true;
+            break;
+        }
+        // Only RVA-based delay descriptors are supported. VA-based descriptors
+        // require architecture-specific conversion and are rejected fail-closed.
+        if ((attributes & 1U) == 0 || (attributes & ~1U) != 0 ||
+            name_rva == 0 || iat_rva == 0)
+            return PeLoadStatus::InvalidImportDirectory;
+
+        std::string_view dll_name;
+        if (!ReadCString(data, image.size, name_rva, dll_name))
+            return PeLoadStatus::InvalidImportDirectory;
+        const std::uint32_t lookup_rva = int_rva != 0 ? int_rva : iat_rva;
+        bool thunk_terminated = false;
+        const std::size_t max_thunks = image.size / width;
+        for (std::size_t index = 0; index < max_thunks; ++index) {
+            const std::size_t lookup = static_cast<std::size_t>(lookup_rva) + index * width;
+            const std::size_t iat = static_cast<std::size_t>(iat_rva) + index * width;
+            std::uint64_t thunk{};
+            if (is64) {
+                if (!Read64(data, image.size, lookup, thunk) || !RangeFits(image.size, iat, 8))
+                    return PeLoadStatus::InvalidImportDirectory;
+            } else {
+                std::uint32_t value{};
+                if (!Read32(data, image.size, lookup, value) || !RangeFits(image.size, iat, 4))
+                    return PeLoadStatus::InvalidImportDirectory;
+                thunk = value;
+            }
+            if (thunk == 0) { thunk_terminated = true; break; }
+
+            PeImportSymbol symbol{};
+            symbol.dll_name = dll_name;
+            const std::uint64_t ordinal_flag = is64 ? 0x8000000000000000ULL : 0x80000000ULL;
+            if ((thunk & ordinal_flag) != 0) {
+                symbol.by_ordinal = true;
+                symbol.ordinal = static_cast<std::uint16_t>(thunk & 0xFFFFU);
+            } else {
+                if (thunk > image.size ||
+                    !RangeFits(image.size, static_cast<std::size_t>(thunk), 3))
+                    return PeLoadStatus::InvalidImportDirectory;
+                std::string_view symbol_name;
+                if (!ReadCString(data, image.size, static_cast<std::size_t>(thunk) + 2U,
+                                 symbol_name))
+                    return PeLoadStatus::InvalidImportDirectory;
+                symbol.symbol_name = symbol_name;
+            }
+            std::uint64_t address{};
+            if (!resolver(context, symbol, address))
+                return PeLoadStatus::ImportResolutionFailed;
+            if (!is64) {
+                if (address > 0xFFFFFFFFULL ||
+                    !Write32(data, image.size, iat, static_cast<std::uint32_t>(address)))
+                    return PeLoadStatus::AddressOutOfRange;
+            } else if (!Write64(data, image.size, iat, address)) {
+                return PeLoadStatus::InvalidImportDirectory;
+            }
+        }
+        if (!thunk_terminated) return PeLoadStatus::InvalidImportDirectory;
+        descriptor += 32;
     }
     return terminated ? PeLoadStatus::Success : PeLoadStatus::InvalidImportDirectory;
 }
