@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <utility>
 
 namespace gamehub::wine {
 namespace {
@@ -11,13 +12,13 @@ std::string Normalize(std::string_view value) {
         [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
     return result;
 }
+
 bool SafeModuleName(std::string_view value) noexcept {
     if (value.empty() || value.size() > 128) return false;
     for (const unsigned char ch : value) {
         if (!(std::isalnum(ch) || ch == '.' || ch == '-' || ch == '_')) return false;
     }
     return value.find("..") == std::string_view::npos;
-}
 }
 
 bool StartsWithInsensitive(std::string_view value, std::string_view prefix) noexcept {
@@ -29,13 +30,12 @@ bool StartsWithInsensitive(std::string_view value, std::string_view prefix) noex
     }
     return true;
 }
-}
+} // namespace
 
 bool IsApiSetContract(std::string_view module_name) noexcept {
     return StartsWithInsensitive(module_name, "api-ms-win-") ||
            StartsWithInsensitive(module_name, "ext-ms-win-");
 }
-
 
 bool WineApiSetResolver::Add(std::string contract, std::string host_module) {
     if (!IsApiSetContract(contract) || !SafeModuleName(host_module) ||
