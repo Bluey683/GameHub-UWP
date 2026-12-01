@@ -30,6 +30,8 @@ struct LoadedPeImage {
     std::uint32_t import_size{};
     std::uint32_t delay_import_rva{};
     std::uint32_t delay_import_size{};
+    std::uint32_t tls_rva{};
+    std::uint32_t tls_size{};
 };
 
 struct PeImportSymbol {
@@ -58,6 +60,9 @@ public:
         LoadedPeImage& image, PeImportResolver resolver, void* context) noexcept;
     [[nodiscard]] static PeLoadStatus ResolveDelayImports(
         LoadedPeImage& image, PeImportResolver resolver, void* context) noexcept;
+    [[nodiscard]] static PeLoadStatus InspectTlsCallbacks(
+        const LoadedPeImage& image, std::uint64_t guest_image_base,
+        std::vector<std::uint64_t>& callback_addresses) noexcept;
     [[nodiscard]] static VirtualMemoryStatus Unload(LoadedPeImage& image) noexcept;
 };
 
