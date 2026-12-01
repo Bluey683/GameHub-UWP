@@ -98,7 +98,7 @@ Added `WinePeImageLoader.h/.cpp` and `tests/WinePeImageLoaderTests.cpp`:
 - reserves read/write memory through the existing `WineVirtualMemory` adapter, zeroes the image buffer, and copies each section's raw bytes to its virtual address;
 - releases the mapped allocation through the same virtual-memory adapter.
 
-This is an early section mapper, not a complete Windows PE loader. It now copies bounded PE headers and section data, supports x86 `IMAGE_REL_BASED_HIGHLOW` and x64 `IMAGE_REL_BASED_DIR64` base relocations against an explicit guest virtual load address, walks normal import descriptors/thunks, and resolves RVA-based delay-import descriptors through a caller-supplied resolver that returns guest virtual addresses. PE directory parsing now records the delay-import directory (index 13), and the parser checks minimum PE32/PE32+ optional-header sizes before reading architecture-specific fields. It validates directory bounds, thunk termination, names/ordinals, relocation blocks, and PE32 address width. VA-based delay-import descriptors, ARM relocations, forwarded exports, API-set resolution, module loading policy, TLS callbacks, unwind registration, final per-section protections, and CPU context creation are not implemented. Delay-import support is limited to RVA-based descriptors (`dlattrRva`); it is explicit and is not automatically invoked by `Load`. The resolver must provide guest addresses, not host pointers; PE32 results must fit in 32 bits. Memory remains read/write and non-executable. On non-Windows hosts the current memory backend returns `BackendUnavailable`. Xbox UWP behavior remains unvalidated. The CMake target `gamehub-wine-pe-loader-tests` was expanded but has not been built or run.
+This is an early section mapper, not a complete Windows PE loader. It now copies bounded PE headers and section data, supports x86 `IMAGE_REL_BASED_HIGHLOW` and x64 `IMAGE_REL_BASED_DIR64` base relocations against an explicit guest virtual load address, walks normal import descriptors/thunks, and resolves RVA-based delay-import descriptors through a caller-supplied resolver that returns guest virtual addresses. PE directory parsing now records the delay-import directory (index 13), and the parser checks minimum PE32/PE32+ optional-header sizes before reading architecture-specific fields. It validates directory bounds, thunk termination, names/ordinals, relocation blocks, and PE32 address width. VA-based delay-import descriptors, ARM relocations, forwarded exports, Windows API-set namespace parsing, TLS callback invocation, unwind registration, final per-section protections, and CPU context execution are not implemented. An explicit API-set contract-to-module table is available, but aliases must be populated by the application; it does not discover the Windows API-set schema. TLS callback VAs can be enumerated with a bounded scan, but callbacks are never called. Delay-import support is limited to RVA-based descriptors (`dlattrRva`); it is explicit and is not automatically invoked by `Load`. The resolver must provide guest addresses, not host pointers; PE32 results must fit in 32 bits. Memory remains read/write and non-executable. On non-Windows hosts the current memory backend returns `BackendUnavailable`. Xbox UWP behavior remains unvalidated. The CMake target `gamehub-wine-pe-loader-tests` was expanded but has not been built or run.
 
 ## Proposed version baseline
 
@@ -162,3 +162,21 @@ Wine is not considered integrated until the project has:
 - an explicit list of unsupported APIs and known limitations.
 
 Until then, the repository contains an integration plan only.
+
+
+### CPU context and JIT bridge milestone
+
+Added `WineCpuContext.h/.cpp` and `WineJitBridge.h/.cpp`:
+- creates an initial x86 or x64 guest register-state record with entry IP, stack bounds, stack pointer, and reserved EFLAGS/RFLAGS bit;
+- validates image/entry and stack ranges and x86 address-width constraints;
+- x64 initial stack pointer follows the Windows entry alignment convention (RSP modulo 16 equals 8);
+- the JIT bridge validates the context and guest code range, then submits the guest byte span to the existing `JitEngine`;
+- CMake builds the bridge as a separate target linked to the JIT library.
+
+This is only a CPU-context description and orchestration bridge. It does not implement an instruction interpreter, full register semantics, calling convention setup, guest memory address translation, stack allocation, context switching, or native code invocation. `JitEngine` still rejects compilation with `DisabledByPolicy` unless a validated policy and backend are supplied; no executable-memory backend is provided. The tests cover initial-state validation and the disabled JIT gate, but have not yet been built or run.
+
+### API-set and TLS metadata milestone
+
+Added an explicit `WineApiSetResolver` table for caller-supplied `api-ms-win-*` and `ext-ms-win-*` contract aliases. It validates contract/module names and resolves only entries that the application registered. It is not a parser for the undocumented Windows API-set namespace and is not automatically wired to a system DLL export table.
+
+The PE parser now records TLS directory index 9. `WinePeImageLoader::InspectTlsCallbacks` validates the TLS directory and bounded callback array, then returns guest callback virtual addresses. It never invokes callbacks. TLS tests were added; all new tests remain unbuilt/unrun at this checkpoint.
