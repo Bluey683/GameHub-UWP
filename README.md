@@ -22,7 +22,7 @@ The first runtime milestone is a safe PE file inspector. It parses executable me
 
 - `src/pe/`: bounds-checked PE32 / PE32+ metadata parser.
 - `tools/pe-inspect/`: host-side command-line inspection tool for development and tests.
-- `docs/ARCHITECTURE.md`: component boundaries and Xbox implementation plan.
+- `docs/ARCHITECTURE.md`: component boundaries and Xbox implementation plan.\n- `docs/WINE_PORT.md`: Wine port feasibility, host requirements, and integration milestones.
 
 ## Build the PE inspection tool
 
@@ -43,4 +43,4 @@ On Windows, the executable is normally `build\\tools\\pe-inspect\\Release\\pe-in
 
 ## Current status
 
-The repository is being initialized. The PE inspector is a development foundation, not yet a Windows compatibility runtime or an Xbox-installable app.
+The repository is being initialized. The PE inspector is a development foundation, not yet a Windows compatibility runtime or an Xbox-installable app. Wine is currently a porting plan only; no Wine binaries or Xbox host adaptation are integrated.
