@@ -198,10 +198,11 @@ PeLoadStatus WinePeImageLoader::ApplyRelocations(
 
 PeLoadStatus WinePeImageLoader::ResolveImports(
     LoadedPeImage& image, PeImportResolver resolver, void* context) noexcept {
-    if (image.base == nullptr || image.size == 0 || resolver == nullptr)
+    if (image.base == nullptr || image.size == 0)
         return PeLoadStatus::InvalidArgument;
     if (image.import_rva == 0 && image.import_size == 0)
         return PeLoadStatus::Success;
+    if (resolver == nullptr) return PeLoadStatus::InvalidArgument;
     if (image.import_rva == 0 || image.import_size < 20 ||
         !RangeFits(image.size, image.import_rva, image.import_size))
         return PeLoadStatus::InvalidImportDirectory;
@@ -284,10 +285,11 @@ PeLoadStatus WinePeImageLoader::ResolveImports(
 
 PeLoadStatus WinePeImageLoader::ResolveDelayImports(
     LoadedPeImage& image, PeImportResolver resolver, void* context) noexcept {
-    if (image.base == nullptr || image.size == 0 || resolver == nullptr)
+    if (image.base == nullptr || image.size == 0)
         return PeLoadStatus::InvalidArgument;
     if (image.delay_import_rva == 0 && image.delay_import_size == 0)
         return PeLoadStatus::Success;
+    if (resolver == nullptr) return PeLoadStatus::InvalidArgument;
     if (image.delay_import_rva == 0 || image.delay_import_size < 32 ||
         !RangeFits(image.size, image.delay_import_rva, image.delay_import_size))
         return PeLoadStatus::InvalidImportDirectory;
