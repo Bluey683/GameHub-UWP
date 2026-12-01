@@ -27,6 +27,24 @@ using AsyncOperationId = std::uint64_t;
 using AsyncWork = std::function<WinRtResult(const std::function<bool()>& is_cancelled)>;
 using AsyncCompletion = std::function<void(WinRtResult)>;
 
+enum class CoreWindowEventType {
+    KeyDown, KeyUp, PointerPressed, PointerReleased, PointerMoved,
+    SizeChanged, Closed
+};
+
+struct CoreWindowEvent {
+    CoreWindowEventType type{CoreWindowEventType::Closed};
+    std::uint32_t virtual_key{0};
+    std::uint32_t pointer_id{0};
+    float x{0.0F};
+    float y{0.0F};
+    float width{0.0F};
+    float height{0.0F};
+    bool is_left_button_pressed{false};
+};
+
+using CoreWindowEventHandler = std::function<void(const CoreWindowEvent&)>;
+
 class WinRtPlatform final {
 public:
     WinRtPlatform() = default;
@@ -43,14 +61,18 @@ public:
     [[nodiscard]] WinRtResult CancelAsync(AsyncOperationId operation_id) noexcept;
     [[nodiscard]] WinRtResult NormalizeUri(std::wstring_view uri) const noexcept;
 
-    // These operations use ApplicationData::Current().LocalFolder. They run on
-    // the WinRT thread pool; completion is delivered on a worker thread.
     [[nodiscard]] AsyncOperationId ReadLocalFileAsync(
         std::wstring file_name, AsyncCompletion completion) noexcept;
     [[nodiscard]] AsyncOperationId WriteLocalFileAsync(
         std::wstring file_name, std::wstring contents, AsyncCompletion completion) noexcept;
     [[nodiscard]] AsyncOperationId CreateLocalFolderAsync(
         std::wstring folder_name, AsyncCompletion completion) noexcept;
+
+    // CoreWindow lifecycle and input events. Call on the UI/owner thread.
+    [[nodiscard]] WinRtResult StartCoreWindowEvents(CoreWindowEventHandler handler) noexcept;
+    [[nodiscard]] WinRtResult StopCoreWindowEvents() noexcept;
+    [[nodiscard]] WinRtResult ActivateCoreWindow() noexcept;
+    [[nodiscard]] bool HasCoreWindow() const noexcept;
 
 private:
     struct Impl;
