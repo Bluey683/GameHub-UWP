@@ -5,7 +5,7 @@
 The adapter in `src/platform/winrt/` provides:
 - Explicit single-threaded apartment initialization/shutdown.
 - Foundation URI normalization.
-- CoreWindow dispatcher capture and callback dispatch.
+- CoreWindow capture, activation, dispatcher dispatch and input/lifecycle events.
 - Worker operations with completion and cooperative cancellation.
 - Package-local storage through `ApplicationData::Current().LocalFolder()`.
 
@@ -13,26 +13,47 @@ The adapter in `src/platform/winrt/` provides:
 
 The storage methods deliberately stay inside the package's writable local app data area. They do not accept arbitrary filesystem paths or attempt to escape the UWP sandbox.
 
-- `ReadLocalFileAsync(name, completion)`: opens a file in LocalFolder and reads UTF-8 text using `FileIO::ReadTextAsync`.
-- `WriteLocalFileAsync(name, contents, completion)`: creates/replaces a file in LocalFolder and writes text.
-- `CreateLocalFolderAsync(name, completion)`: creates or opens a child folder in LocalFolder.
-- Each operation is executed through `StartAsync`; its completion callback runs off the UI thread. Use `DispatchToUi` before updating CoreWindow state.
-- Names are restricted to a single leaf component; separators, drive syntax, dot entries and control characters are rejected.
-- Cancellation is cooperative between storage API awaits. A WinRT storage request already in progress may finish before cancellation is observed.
+- `ReadLocalFileAsync(name, completion)`: reads a file from LocalFolder.
+- `WriteLocalFileAsync(name, contents, completion)`: creates/replaces a file in LocalFolder.
+- `CreateLocalFolderAsync(name, completion)`: creates or opens a child folder.
+- Completion runs off the UI thread; use `DispatchToUi` before updating UI state.
+- Names are restricted to one leaf component; path separators and drive syntax are rejected.
+- Cancellation is cooperative between storage requests.
+
+## CoreWindow, events and controls
+
+`StartCoreWindowEvents(handler)` captures the current thread's CoreWindow if needed and subscribes to:
+- `KeyDown` / `KeyUp`: virtual-key code.
+- `PointerPressed` / `PointerReleased` / `PointerMoved`: pointer ID, coordinates and left-button state.
+- `SizeChanged`: client width and height in DIPs.
+- `Closed`: window closing notification.
+
+`ActivateCoreWindow()` activates the captured CoreWindow. `StopCoreWindowEvents()` removes all event subscriptions and clears the callback. Call attach, detach, activation and shutdown on the UI thread that owns the CoreWindow. Event callbacks are delivered on that thread. The adapter reports raw input events; GameHub must map virtual keys, pointer gestures and controller input into its own UI actions. It does not create XAML controls or a rendered UI.
 
 Example:
 
 ```cpp
-const auto op = platform.WriteLocalFileAsync(
-    L"settings.json", L"{\"firstRun\":false}",
-    [&platform](WinRtResult result) {
-        platform.DispatchToUi([result = std::move(result)] {
-            // Update UI with result.status here.
-        });
-    });
+platform.CaptureCurrentThreadDispatcher();
+platform.StartCoreWindowEvents([](const CoreWindowEvent& event) {
+    switch (event.type) {
+    case CoreWindowEventType::KeyDown:
+        // Map event.virtual_key to a GameHub keyboard action.
+        break;
+    case CoreWindowEventType::PointerPressed:
+        // Use event.x / event.y for hit testing.
+        break;
+    case CoreWindowEventType::SizeChanged:
+        // Resize the D3D swap chain to event.width / event.height.
+        break;
+    case CoreWindowEventType::Closed:
+        // Begin orderly shutdown.
+        break;
+    default:
+        break;
+    }
+});
+platform.ActivateCoreWindow();
 ```
-
-Use LocalFolder for persistent package data. Temporary/cache data should use ApplicationData::Current().TemporaryFolder in a future dedicated API. Roaming storage is intentionally not used.
 
 ## Threading and lifecycle
 
@@ -41,9 +62,9 @@ Use LocalFolder for persistent package data. Temporary/cache data should use App
 - A successful dispatch means the callback was queued, not completed.
 - Async completion callbacks run on a worker/completion thread.
 - Cancellation is cooperative; it does not forcibly terminate a worker.
-- Do not shut down the apartment while projected WinRT objects are still in use.
-- Do not block the CoreWindow thread waiting for storage or other asynchronous operations.
+- Detach CoreWindow event handlers before destroying UI state.
+- Do not block the CoreWindow thread waiting for asynchronous work.
 
 ## Xbox/UWP limitations
 
-This adapter does not grant capabilities or bypass package identity, sandboxing, API contracts, or Xbox restrictions. LocalFolder is the app's package-scoped writable storage; it is not general access to the console filesystem. Validate the exact API contracts and package target on the Xbox SDK/device. The current repository changes have not been compiled or smoke-tested on Xbox.
+This adapter does not grant capabilities or bypass package identity, sandboxing, API contracts, or Xbox restrictions. LocalFolder is package-scoped storage, not general console filesystem access. CoreWindow exposes keyboard and pointer events; Xbox controller input should be integrated through the supported Gamepad APIs in a separate milestone. The code has not yet been compiled or smoke-tested against the target Xbox SDK/device.
