@@ -1,0 +1,45 @@
+# GameHub JIT design
+
+## Status
+
+This is a host-independent JIT orchestration scaffold, not a working x86/x64
+translator. No generated code is allocated as executable memory or invoked.
+The default policy disables JIT.
+
+## Intended guest targets
+
+- PE32 / x86 guest code.
+- PE32+ / x64 guest code.
+
+Guest architecture is not the same as host architecture. An x64 Xbox host
+cannot execute x86 machine code directly; x86 requires a translator or a
+separate supported execution mechanism. The backend must implement instruction
+decoding, CPU state, flags, exceptions, calling conventions, and ABI bridging.
+
+## Components
+
+- `JitEngine`: policy checks, bounded block cache, and backend dispatch.
+- `IJitBackend`: future architecture-specific translator interface.
+- `CompiledBlock`: guest bytes and generated host bytes; it is not executable.
+- Wine/WoW64: remains responsible for Windows process, loader, and API semantics.
+
+## Xbox/UWP gate
+
+Keep `JitPolicy::allow_dynamic_code` false until a real Xbox Developer Mode
+build and device test establish that the app may perform the required
+memory-protection transitions and instruction-cache synchronization using
+documented APIs. Do not attempt to bypass AppContainer/UWP restrictions or
+weaken platform security.
+
+If dynamic code is unavailable, route execution to an interpreter or a
+supported precompiled implementation. A compiled byte buffer must never be
+cast to a function pointer or executed.
+
+## Required future tests
+
+1. Unit tests for cache keys, architecture separation, bounds, and eviction.
+2. Decoder tests with valid and invalid x86/x64 instruction streams.
+3. Differential tests against a trusted CPU emulator/interpreter.
+4. Xbox-specific executable-memory and instruction-cache capability test.
+5. Wine ABI and exception integration tests.
+6. Confirm that generated code is never run when policy denies JIT.
