@@ -108,12 +108,14 @@ Build and test the GameHub UWP host on an actual Xbox Developer Mode console. Va
 - [x] Review its PE loader, module table, API-set resolver, x86 execution files, top-level license and third-party inventory.
 - [x] Compare those layers with GameHub's existing PE/JIT/Wine scaffolding.
 - [x] Record a staged integration plan and licensing rules.
-- [ ] Implement GameHub guest module/export registry.
+- [x] Add a GameHub-owned guest module/export metadata registry with explicit SYSTEM/BUILTIN/GUEST/UNAVAILABLE routes and named/ordinal export records.
 - [ ] Add PE export and forwarded-export parsing.
 - [ ] Add recursive guest DLL dependency loading.
 - [ ] Implement full TLS/TEB lifecycle.
 - [ ] Implement and validate x86-32 interpreter/JIT execution.
 - [ ] Implement measured Win32 API bridges.
 - [ ] Validate the packaged runtime on Xbox hardware.
+
+The new GameHub registry is metadata only: it does not load DLLs, resolve host exports, map guest images, or execute code. The next step is to connect it to PE export parsing and the import resolver with explicit route handlers.
 
 **No Tiramisu source code or binaries have been copied into GameHub in this assessment.** GameHub still does not execute arbitrary Windows EXEs or games.
