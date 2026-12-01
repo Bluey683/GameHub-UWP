@@ -21,3 +21,10 @@ jobs:
         run: cmake --build build --config Release --parallel 2
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
+      - name: Publish Wine runtime executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: gamehub-wine-${{ runner.os }}
+          path: ${{ runner.os == 'Windows' && 'build/Release/gamehub-wine.exe' || 'build/gamehub-wine' }}
+          if-no-files-found: error
+          retention-days: 14
