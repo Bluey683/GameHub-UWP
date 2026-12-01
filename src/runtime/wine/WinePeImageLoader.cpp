@@ -65,6 +65,17 @@ PeLoadStatus WinePeImageLoader::Load(
     if (metadata.headers_size == 0 || metadata.headers_size > metadata.image_size ||
         metadata.headers_size > file_bytes.size())
         return PeLoadStatus::InvalidArgument;
+    if ((metadata.format == pe::Format::Pe32 && metadata.machine != 0x014c) ||
+        (metadata.format == pe::Format::Pe32Plus && metadata.machine != 0x8664))
+        return PeLoadStatus::InvalidArgument;
+    const auto valid_directory = [&](std::uint32_t rva, std::uint32_t size) {
+        return (rva == 0 && size == 0) ||
+               (rva != 0 && size != 0 && RangeFits(metadata.image_size, rva, size));
+    };
+    if (!valid_directory(metadata.import_rva, metadata.import_size) ||
+        !valid_directory(metadata.relocation_rva, metadata.relocation_size) ||
+        !valid_directory(metadata.delay_import_rva, metadata.delay_import_size))
+        return PeLoadStatus::InvalidArgument;
 
     struct Range { std::size_t begin; std::size_t end; };
     std::vector<Range> ranges;
