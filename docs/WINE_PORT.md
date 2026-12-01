@@ -16,6 +16,18 @@ A real Xbox port would need a substantial host-compatibility layer that supplies
 
 This is an interface and safety scaffold only. It does not implement POSIX, load Wine, launch PE files, or enable JIT. The test target has been added but has not yet been built or run.
 
+### Virtual-memory milestone
+
+The first virtual-memory adapter is now present in `src/runtime/wine/WineVirtualMemory.h/.cpp`.
+
+- Windows builds call `VirtualAlloc(MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE)` and release with `VirtualFree(MEM_RELEASE)`.
+- The interface rejects zero-byte allocations and null releases.
+- Non-Windows builds return `BackendUnavailable`.
+- Only read/write data pages are supported. There is no executable-memory allocation, no `PAGE_EXECUTE*`, and no protection-change API.
+- A successful Windows API call is not proof that the same behavior is permitted by an Xbox UWP package. Xbox deployment and runtime behavior still require validation.
+
+The CMake test target `gamehub-wine-vm-tests` checks argument handling and, on Windows, a small read/write allocation. It has not yet been built or run in this change.
+
 ## Proposed version baseline
 
 Evaluate upstream Wine 11.0 first. Its release notes describe the new WoW64 architecture as fully supported, allowing 32-bit Windows applications to run in a 64-bit host environment. This is a useful PE32-on-x64 baseline, but it does not prove compatibility with Xbox or UWP.
@@ -50,7 +62,7 @@ GameHub/
 
 ## Implementation phases
 
-1. **Host feasibility spike**: define the WineHost capability contract (scaffold added); next validate which POSIX primitives and memory/thread APIs can be implemented using documented Xbox UWP APIs. Record each unsupported requirement.
+1. **Host feasibility spike**: define the WineHost capability contract and a read/write virtual-memory adapter (scaffolds added); next validate the exact APIs and behavior in the Xbox UWP package. Record each unsupported requirement.
 2. **Wine source/build spike on a normal Windows or Linux development host**: pin an upstream commit/release and build the upstream components in their supported host environment. This is a development experiment, not an Xbox package.
 3. **Host adaptation prototype**: define the narrow WineHost interface and implement only facilities proven available in the Xbox app sandbox.
 4. **Minimal runtime test**: attempt a non-graphical Wine test program only after the host layer exists. Capture logs and unsupported API results.
