@@ -48,15 +48,25 @@ WineSignalStatus WineSignalRouter::DispatchPending(
                     : WineSignalStatus::Success;
             }
             signal = queue_[head_].signal;
+            try {
+                handler = handlers_[static_cast<std::size_t>(signal)];
+            } catch (...) {
+                return WineSignalStatus::InvalidHandler;
+            }
             head_ = (head_ + 1) % QueueCapacity;
             --count_;
-            handler = handlers_[static_cast<std::size_t>(signal)];
         }
         if (handler) {
-            WineExceptionInfo exception;
-            const auto result = WineExceptionBoundary::Run(
-                [&handler, signal] { handler(signal); }, exception);
-            (void)result; // Handler failures are contained at the dispatch boundary.
+            try {
+                WineExceptionInfo exception;
+                const WineExceptionBoundary::Callback callback =
+                    [&handler, signal] { handler(signal); };
+                const auto result =
+                    WineExceptionBoundary::Run(callback, exception);
+                (void)result; // Handler failures are contained at this boundary.
+            } catch (...) {
+                // Allocation or unexpected host failures must not escape this noexcept API.
+            }
         }
         ++dispatched;
     }
