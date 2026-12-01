@@ -39,7 +39,6 @@ add_library(gamehub_wine_host STATIC
     src/runtime/wine/WineGuestProcess.cpp
     src/runtime/wine/WinePeImageLoader.cpp
     src/runtime/wine/WineCpuContext.cpp
-    src/runtime/wine/WineJitBridge.cpp
     src/runtime/wine/WineApiSetResolver.cpp
 )
 target_include_directories(gamehub_wine_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -54,16 +53,22 @@ add_library(gamehub_jit STATIC
 )
 target_include_directories(gamehub_jit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
+add_library(gamehub_wine_jit_bridge STATIC src/runtime/wine/WineJitBridge.cpp)
+target_include_directories(gamehub_wine_jit_bridge PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(gamehub_wine_jit_bridge PUBLIC gamehub_wine_host gamehub_jit)
+
 if(MSVC)
     target_compile_options(gamehub_pe PRIVATE /W4 /permissive- /EHsc)
     target_compile_options(gamehub_winrt PRIVATE /W4 /permissive- /EHsc)
     target_compile_options(gamehub_wine_host PRIVATE /W4 /permissive- /EHsc)
     target_compile_options(gamehub_jit PRIVATE /W4 /permissive- /EHsc)
+    target_compile_options(gamehub_wine_jit_bridge PRIVATE /W4 /permissive- /EHsc)
 else()
     target_compile_options(gamehub_pe PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
     target_compile_options(gamehub_winrt PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
     target_compile_options(gamehub_wine_host PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
     target_compile_options(gamehub_jit PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+    target_compile_options(gamehub_wine_jit_bridge PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
 endif()
 
 add_executable(pe-inspect tools/pe-inspect/main.cpp)
@@ -103,7 +108,7 @@ target_link_libraries(gamehub-wine-cpu-context-tests PRIVATE gamehub_wine_host)
 add_test(NAME gamehub-wine-cpu-context-tests COMMAND gamehub-wine-cpu-context-tests)
 
 add_executable(gamehub-wine-jit-bridge-tests tests/WineJitBridgeTests.cpp)
-target_link_libraries(gamehub-wine-jit-bridge-tests PRIVATE gamehub_wine_host gamehub_jit)
+target_link_libraries(gamehub-wine-jit-bridge-tests PRIVATE gamehub_wine_jit_bridge)
 add_test(NAME gamehub-wine-jit-bridge-tests COMMAND gamehub-wine-jit-bridge-tests)
 
 add_executable(gamehub-wine-api-set-tests tests/WineApiSetResolverTests.cpp)
