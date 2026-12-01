@@ -97,7 +97,15 @@ endif()
 add_executable(pe-inspect tools/pe-inspect/main.cpp)
 target_link_libraries(pe-inspect PRIVATE gamehub_pe)
 
+# Native Wine runtime bootstrap executable. It inspects PE files and reports
+# launch readiness; it does not claim to execute guest code until the
+# Xbox/UWP CPU and Win32 API backends are implemented.
+add_executable(gamehub-wine tools/wine-runner/main.cpp)
+target_link_libraries(gamehub-wine PRIVATE gamehub_pe gamehub_wine_host)
+
 enable_testing()
+
+add_test(NAME gamehub-wine-runner-version COMMAND gamehub-wine --version)
 add_executable(gamehub-wine-host-tests tests/WineHostTests.cpp)
 target_link_libraries(gamehub-wine-host-tests PRIVATE gamehub_wine_host)
 add_test(NAME gamehub-wine-host-tests COMMAND gamehub-wine-host-tests)
