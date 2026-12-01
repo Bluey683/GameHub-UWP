@@ -124,6 +124,22 @@ int main() {
     std::memcpy(&delay_iat, delay_image.data() + 0x1C0, sizeof(delay_iat));
     assert(delay_iat == 0x12345678);
 
+    // TLS metadata inspection is bounded and never invokes guest callbacks.
+    std::array<std::uint8_t, 0x400> tls_image{};
+    Put<std::uint32_t>(tls_image.data(), 0x80 + 12, 0x400120);
+    Put<std::uint32_t>(tls_image.data(), 0x120, 0x401000);
+    Put<std::uint32_t>(tls_image.data(), 0x124, 0);
+    LoadedPeImage tls{};
+    tls.base = tls_image.data();
+    tls.size = tls_image.size();
+    tls.format = pe::Format::Pe32;
+    tls.tls_rva = 0x80;
+    tls.tls_size = 24;
+    std::vector<std::uint64_t> tls_callbacks;
+    assert(WinePeImageLoader::InspectTlsCallbacks(tls, 0x400000, tls_callbacks) ==
+           PeLoadStatus::Success);
+    assert(tls_callbacks.size() == 1 && tls_callbacks[0] == 0x401000);
+
     LoadedPeImage no_reloc{};
     no_reloc.base = relocation_image.data();
     no_reloc.size = relocation_image.size();
