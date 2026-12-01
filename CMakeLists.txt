@@ -34,6 +34,8 @@ add_library(gamehub_wine_host STATIC
     src/runtime/wine/WineFileDescriptors.cpp
     src/runtime/wine/WineModuleLoader.cpp
     src/runtime/wine/WineSockets.cpp
+    src/runtime/wine/WineExceptionBoundary.cpp
+    src/runtime/wine/WineSignalRouter.cpp
 )
 target_include_directories(gamehub_wine_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 if(WIN32)
@@ -81,6 +83,12 @@ add_test(NAME gamehub-wine-module-tests COMMAND gamehub-wine-module-tests)
 add_executable(gamehub-wine-socket-tests tests/WineSocketsTests.cpp)
 target_link_libraries(gamehub-wine-socket-tests PRIVATE gamehub_wine_host)
 add_test(NAME gamehub-wine-socket-tests COMMAND gamehub-wine-socket-tests)
+add_executable(gamehub-wine-exception-tests tests/WineExceptionBoundaryTests.cpp)
+target_link_libraries(gamehub-wine-exception-tests PRIVATE gamehub_wine_host)
+add_test(NAME gamehub-wine-exception-tests COMMAND gamehub-wine-exception-tests)
+add_executable(gamehub-wine-signal-tests tests/WineSignalRouterTests.cpp)
+target_link_libraries(gamehub-wine-signal-tests PRIVATE gamehub_wine_host)
+add_test(NAME gamehub-wine-signal-tests COMMAND gamehub-wine-signal-tests)
 add_executable(gamehub-jit-tests tests/JitEngineTests.cpp)
 target_link_libraries(gamehub-jit-tests PRIVATE gamehub_jit)
 add_test(NAME gamehub-jit-tests COMMAND gamehub-jit-tests)
