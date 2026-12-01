@@ -23,6 +23,19 @@ struct WinRtResult {
     [[nodiscard]] bool Succeeded() const noexcept { return status == WinRtStatus::Success; }
 };
 
+struct WinRtPackageInfo {
+    std::wstring family_name;
+    std::wstring full_name;
+    std::wstring display_name;
+    std::wstring publisher_id;
+};
+
+struct WinRtApplicationDataPaths {
+    std::wstring local_folder;
+    std::wstring roaming_folder;
+    std::wstring temporary_folder;
+};
+
 using AsyncOperationId = std::uint64_t;
 using AsyncWork = std::function<WinRtResult(const std::function<bool()>& is_cancelled)>;
 using AsyncCompletion = std::function<void(WinRtResult)>;
@@ -60,6 +73,9 @@ public:
     [[nodiscard]] AsyncOperationId StartAsync(AsyncWork work, AsyncCompletion completion) noexcept;
     [[nodiscard]] WinRtResult CancelAsync(AsyncOperationId operation_id) noexcept;
     [[nodiscard]] WinRtResult NormalizeUri(std::wstring_view uri) const noexcept;
+    // Read-only package identity and sandboxed ApplicationData locations.
+    [[nodiscard]] WinRtResult GetPackageInfo(WinRtPackageInfo& output) const noexcept;
+    [[nodiscard]] WinRtResult GetApplicationDataPaths(WinRtApplicationDataPaths& output) const noexcept;
 
     [[nodiscard]] AsyncOperationId ReadLocalFileAsync(
         std::wstring file_name, AsyncCompletion completion) noexcept;
