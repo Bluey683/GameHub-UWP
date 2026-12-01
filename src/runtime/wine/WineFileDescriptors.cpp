@@ -66,33 +66,47 @@ WineFileDescriptor WineFileDescriptors::Open(std::wstring_view leaf_name,
     }
 
 #if defined(_WIN32)
-    std::lock_guard<std::mutex> lock(mutex_);
-    std::wstring full_path = app_data_directory_;
-    full_path.append(leaf_name);
+    try {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (next_descriptor_ == std::numeric_limits<WineFileDescriptor>::max()) {
+            status = WineFileStatus::OpenFailed;
+            return -1;
+        }
 
-    const DWORD access = mode == WineFileOpenMode::Read
-        ? GENERIC_READ
-        : (GENERIC_READ | GENERIC_WRITE);
-    const DWORD creation = mode == WineFileOpenMode::Read
-        ? OPEN_EXISTING
-        : CREATE_ALWAYS;
+        std::wstring full_path = app_data_directory_;
+        full_path.append(leaf_name);
 
-    CREATEFILE2_EXTENDED_PARAMETERS parameters{};
-    parameters.dwSize = sizeof(parameters);
-    HANDLE handle = ::CreateFile2(full_path.c_str(), access,
-                                  FILE_SHARE_READ, creation, &parameters);
-    if (handle == INVALID_HANDLE_VALUE) {
+        const DWORD access = mode == WineFileOpenMode::Read
+            ? GENERIC_READ
+            : (GENERIC_READ | GENERIC_WRITE);
+        const DWORD creation = mode == WineFileOpenMode::Read
+            ? OPEN_EXISTING
+            : CREATE_ALWAYS;
+
+        CREATEFILE2_EXTENDED_PARAMETERS parameters{};
+        parameters.dwSize = sizeof(parameters);
+        HANDLE handle = ::CreateFile2(full_path.c_str(), access,
+                                      FILE_SHARE_READ, creation, &parameters);
+        if (handle == INVALID_HANDLE_VALUE) {
+            status = WineFileStatus::OpenFailed;
+            return -1;
+        }
+
+        const WineFileDescriptor descriptor = next_descriptor_;
+        try {
+            entries_.push_back(Entry{descriptor, handle, true});
+        } catch (...) {
+            ::CloseHandle(handle);
+            status = WineFileStatus::OpenFailed;
+            return -1;
+        }
+        ++next_descriptor_;
+        status = WineFileStatus::Success;
+        return descriptor;
+    } catch (...) {
         status = WineFileStatus::OpenFailed;
         return -1;
     }
-
-    WineFileDescriptor descriptor = next_descriptor_++;
-    if (next_descriptor_ < 3) {
-        next_descriptor_ = 3;
-    }
-    entries_.push_back(Entry{descriptor, handle, true});
-    status = WineFileStatus::Success;
-    return descriptor;
 #else
     (void)mode;
     status = WineFileStatus::BackendUnavailable;
