@@ -231,7 +231,7 @@ PeLoadStatus WinePeImageLoader::InspectExports(
 
     try {
         exports.reserve(function_count);
-        std::vector<std::string_view> names(function_count);
+        std::vector<std::vector<std::string_view>> names(function_count);
         for (std::uint32_t i = 0; i < name_count; ++i) {
             std::uint32_t name_rva{};
             std::uint16_t function_index{};
@@ -240,9 +240,9 @@ PeLoadStatus WinePeImageLoader::InspectExports(
                 function_index >= function_count)
                 return PeLoadStatus::InvalidExportDirectory;
             std::string_view name;
-            if (!ReadCString(data, image.size, name_rva, name) || !names[function_index].empty())
+            if (!ReadCString(data, image.size, name_rva, name))
                 return PeLoadStatus::InvalidExportDirectory;
-            names[function_index] = name;
+            names[function_index].push_back(name);
         }
 
         const std::size_t export_end = static_cast<std::size_t>(image.export_rva) + image.export_size;
@@ -256,7 +256,6 @@ PeLoadStatus WinePeImageLoader::InspectExports(
                 return PeLoadStatus::InvalidExportDirectory;
 
             PeExportSymbol entry{};
-            entry.name = names[i];
             entry.ordinal = ordinal_base + i;
             entry.function_rva = function_rva;
             if (function_rva >= image.export_rva &&
@@ -268,7 +267,15 @@ PeLoadStatus WinePeImageLoader::InspectExports(
                     entry.forwarder.size() >= export_end - function_rva)
                     return PeLoadStatus::InvalidExportDirectory;
             }
-            exports.push_back(entry);
+            if (names[i].empty()) {
+                exports.push_back(entry);
+            } else {
+                for (const auto name : names[i]) {
+                    auto named_entry = entry;
+                    named_entry.name = name;
+                    exports.push_back(named_entry);
+                }
+            }
         }
     } catch (...) {
         exports.clear();
