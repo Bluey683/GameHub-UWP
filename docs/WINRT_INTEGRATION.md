@@ -7,7 +7,9 @@ The initial adapter lives in `src/platform/winrt/` and deliberately exposes a pl
 - Initialize the calling thread as a single-threaded WinRT apartment.
 - Shut down that apartment explicitly on the same thread.
 - Create a `Windows.Foundation.Uri` and return its canonical absolute URI.
-- Return `BackendUnavailable` on builds without C++/WinRT headers.
+- Return `BackendUnavailable` on builds without the required C++/WinRT headers.
+- Capture the current thread's `CoreWindow.Dispatcher`.
+- Queue callbacks through `CoreDispatcher.RunAsync` without synchronously blocking the UI thread.
 
 The public header does not expose projected WinRT types. This keeps the rest of GameHub independent of the C++/WinRT projection and allows host-side builds to compile the adapter stub.
 
@@ -18,6 +20,9 @@ On Windows, provide the C++/WinRT headers (normally through the Windows SDK / C+
 ## Threading rules
 
 - Initialize and shut down on the same thread.
+- Capture the dispatcher on the thread that owns the current `CoreWindow`.
+- `DispatchToUi` only queues work; its success result means the callback was accepted for scheduling, not that it has completed.
+- Exceptions thrown by a dispatched callback are contained at the callback boundary; production code should report errors through its own logging/error channel.
 - Do not call `Shutdown()` while projected WinRT objects from that apartment are still in use.
 - Use a dispatcher/async bridge for UI-thread-bound work; do not block the CoreWindow thread waiting for asynchronous WinRT operations.
 - Treat apartment initialization failures as normal runtime errors.
@@ -28,7 +33,7 @@ This adapter does not grant additional capabilities and does not bypass package 
 
 ## Next milestones
 
-1. Add a CoreDispatcher-aware async operation bridge.
+1. Add an async operation completion bridge with cancellation and error propagation.
 2. Add package-safe StorageFolder/StorageFile access under permitted locations.
 3. Add CoreWindow lifecycle and input integration.
 4. Add API-contract/capability checks for each Xbox-specific service.
