@@ -38,3 +38,6 @@ add_executable(pe-inspect
 target_link_libraries(pe-inspect PRIVATE gamehub_pe)
 
 enable_testing()
+add_executable(gamehub-jit-tests tests/JitEngineTests.cpp)
+target_link_libraries(gamehub-jit-tests PRIVATE gamehub_jit)
+add_test(NAME gamehub-jit-tests COMMAND gamehub-jit-tests)
