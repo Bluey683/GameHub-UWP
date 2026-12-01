@@ -4,6 +4,7 @@
 #include <array>
 #include <cassert>
 #include <cstdint>
+#include <memory>
 
 int main() {
     using namespace gamehub;
