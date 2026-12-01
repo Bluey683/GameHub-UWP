@@ -22,7 +22,7 @@ The PE inspector parses executable metadata only; it does not map, execute, or J
 
 - `src/pe/`: bounds-checked PE32 / PE32+ metadata parser.
 - `src/runtime/jit/`: policy-gated x86/x64 JIT orchestration scaffold.
-- `src/runtime/wine/`: fail-closed WineHost capability contract, read/write-only virtual-memory adapter, and basic thread/synchronization wrappers, and app-data file descriptor I/O, and packaged DLL loading; no Wine runtime is integrated yet.
+- `src/runtime/wine/`: fail-closed WineHost capability contract, read/write-only virtual-memory adapter, and basic thread/synchronization wrappers, and app-data file descriptor I/O, packaged DLL loading, and basic IPv4 TCP sockets; no Wine runtime is integrated yet.
 - `src/platform/winrt/`: optional C++/WinRT platform adapter with CoreDispatcher scheduling and cancellable thread-pool operations; reports unavailable when required C++/WinRT headers are not present.
 - `tools/pe-inspect/`: host-side command-line inspection tool for development and tests.
 - `docs/ARCHITECTURE.md`: component boundaries and Xbox implementation plan.
