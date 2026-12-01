@@ -38,7 +38,17 @@ struct WinRtPlatform::Impl {
         AsyncCompletion completion;
         WinRtResult result{WinRtStatus::AsyncFailed, {}, L"Async operation did not complete."};
     };
+    winrt::Windows::UI::Core::CoreWindow window{nullptr};
     winrt::Windows::UI::Core::CoreDispatcher dispatcher{nullptr};
+    CoreWindowEventHandler window_handler;
+    winrt::event_token key_down_token{};
+    winrt::event_token key_up_token{};
+    winrt::event_token pointer_pressed_token{};
+    winrt::event_token pointer_released_token{};
+    winrt::event_token pointer_moved_token{};
+    winrt::event_token size_changed_token{};
+    winrt::event_token closed_token{};
+    bool events_attached{false};
     std::mutex operations_mutex;
     std::unordered_map<AsyncOperationId, std::shared_ptr<AsyncState>> operations;
     std::atomic<AsyncOperationId> next_operation_id{1};
@@ -73,6 +83,7 @@ WinRtResult WinRtPlatform::Shutdown() noexcept {
 #if defined(GAMEHUB_HAS_CPPWINRT)
     try {
         if (impl_) {
+            (void)StopCoreWindowEvents();
             std::lock_guard lock{impl_->operations_mutex};
             for (auto& [id, op] : impl_->operations) {
                 (void)id;
@@ -80,6 +91,7 @@ WinRtResult WinRtPlatform::Shutdown() noexcept {
                 if (op->action) op->action.Cancel();
             }
             impl_->dispatcher = nullptr;
+            impl_->window = nullptr;
         }
         impl_.reset();
         winrt::uninit_apartment();
@@ -106,6 +118,7 @@ WinRtResult WinRtPlatform::CaptureCurrentThreadDispatcher() noexcept {
     try {
         const auto window = winrt::Windows::UI::Core::CoreWindow::GetForCurrentThread();
         if (!window) return {WinRtStatus::DispatcherUnavailable, {}, L"No CoreWindow on this thread."};
+        impl_->window = window;
         impl_->dispatcher = window.Dispatcher();
         if (!impl_->dispatcher) return {WinRtStatus::DispatcherUnavailable, {}, L"CoreDispatcher unavailable."};
         return {WinRtStatus::Success, {}, {}};
@@ -297,6 +310,153 @@ AsyncOperationId WinRtPlatform::CreateLocalFolderAsync(std::wstring folder_name,
         return WinRtResult{WinRtStatus::BackendUnavailable, {}, L"Storage backend unavailable."};
 #endif
     }, std::move(completion));
+}
+
+WinRtResult WinRtPlatform::StartCoreWindowEvents(CoreWindowEventHandler handler) noexcept {
+    if (!initialized_) return {WinRtStatus::NotInitialized, {}, L"Initialize WinRT first."};
+    if (std::this_thread::get_id() != owner_thread_)
+        return {WinRtStatus::WrongThread, {}, L"Attach CoreWindow events on the UI thread."};
+    if (!handler) return {WinRtStatus::InvalidArgument, {}, L"Event handler cannot be empty."};
+#if defined(GAMEHUB_HAS_CPPWINRT)
+    try {
+        if (!impl_->window) {
+            const auto captured = CaptureCurrentThreadDispatcher();
+            if (!captured.Succeeded()) return captured;
+        }
+        if (impl_->events_attached)
+            return {WinRtStatus::InvalidOperation, {}, L"CoreWindow events are already attached."};
+        impl_->window_handler = std::move(handler);
+        const auto weak_impl = std::weak_ptr<Impl>{impl_};
+        impl_->key_down_token = impl_->window.KeyDown([weak_impl](auto const&, auto const& args) {
+            if (const auto p = weak_impl.lock(); p && p->window_handler) {
+                CoreWindowEvent e; e.type = CoreWindowEventType::KeyDown;
+                e.virtual_key = static_cast<std::uint32_t>(args.VirtualKey());
+                p->window_handler(e);
+            }
+        });
+        impl_->key_up_token = impl_->window.KeyUp([weak_impl](auto const&, auto const& args) {
+            if (const auto p = weak_impl.lock(); p && p->window_handler) {
+                CoreWindowEvent e; e.type = CoreWindowEventType::KeyUp;
+                e.virtual_key = static_cast<std::uint32_t>(args.VirtualKey());
+                p->window_handler(e);
+            }
+        });
+        impl_->pointer_pressed_token = impl_->window.PointerPressed([weak_impl](auto const&, auto const& args) {
+            if (const auto p = weak_impl.lock(); p && p->window_handler) {
+                const auto point = args.CurrentPoint();
+                const auto pos = point.Position();
+                CoreWindowEvent e; e.type = CoreWindowEventType::PointerPressed;
+                e.pointer_id = point.PointerId(); e.x = pos.X; e.y = pos.Y;
+                e.is_left_button_pressed = point.Properties().IsLeftButtonPressed();
+                p->window_handler(e);
+            }
+        });
+        impl_->pointer_released_token = impl_->window.PointerReleased([weak_impl](auto const&, auto const& args) {
+            if (const auto p = weak_impl.lock(); p && p->window_handler) {
+                const auto point = args.CurrentPoint();
+                const auto pos = point.Position();
+                CoreWindowEvent e; e.type = CoreWindowEventType::PointerReleased;
+                e.pointer_id = point.PointerId(); e.x = pos.X; e.y = pos.Y;
+                e.is_left_button_pressed = point.Properties().IsLeftButtonPressed();
+                p->window_handler(e);
+            }
+        });
+        impl_->pointer_moved_token = impl_->window.PointerMoved([weak_impl](auto const&, auto const& args) {
+            if (const auto p = weak_impl.lock(); p && p->window_handler) {
+                const auto point = args.CurrentPoint();
+                const auto pos = point.Position();
+                CoreWindowEvent e; e.type = CoreWindowEventType::PointerMoved;
+                e.pointer_id = point.PointerId(); e.x = pos.X; e.y = pos.Y;
+                e.is_left_button_pressed = point.Properties().IsLeftButtonPressed();
+                p->window_handler(e);
+            }
+        });
+        impl_->size_changed_token = impl_->window.SizeChanged([weak_impl](auto const&, auto const& args) {
+            if (const auto p = weak_impl.lock(); p && p->window_handler) {
+                const auto size = args.Size();
+                CoreWindowEvent e; e.type = CoreWindowEventType::SizeChanged;
+                e.width = size.Width; e.height = size.Height;
+                p->window_handler(e);
+            }
+        });
+        impl_->closed_token = impl_->window.Closed([weak_impl](auto const&, auto const&) {
+            if (const auto p = weak_impl.lock(); p && p->window_handler) {
+                CoreWindowEvent e; e.type = CoreWindowEventType::Closed;
+                p->window_handler(e);
+            }
+        });
+        impl_->events_attached = true;
+        return {WinRtStatus::Success, {}, {}};
+    } catch (const winrt::hresult_error& e) {
+        (void)StopCoreWindowEvents();
+        return {WinRtStatus::DispatchFailed, {}, e.message().c_str()};
+    } catch (...) {
+        (void)StopCoreWindowEvents();
+        return {WinRtStatus::DispatchFailed, {}, L"Unable to attach CoreWindow events."};
+    }
+#else
+    return {WinRtStatus::BackendUnavailable, {}, L"CoreWindow event backend unavailable."};
+#endif
+}
+
+WinRtResult WinRtPlatform::StopCoreWindowEvents() noexcept {
+    if (!initialized_) return {WinRtStatus::NotInitialized, {}, L"WinRT is not initialized."};
+    if (std::this_thread::get_id() != owner_thread_)
+        return {WinRtStatus::WrongThread, {}, L"Detach CoreWindow events on the UI thread."};
+#if defined(GAMEHUB_HAS_CPPWINRT)
+    try {
+        if (!impl_ || !impl_->window || !impl_->events_attached) {
+            if (impl_) impl_->window_handler = {};
+            return {WinRtStatus::Success, {}, {}};
+        }
+        impl_->window.KeyDown(impl_->key_down_token);
+        impl_->window.KeyUp(impl_->key_up_token);
+        impl_->window.PointerPressed(impl_->pointer_pressed_token);
+        impl_->window.PointerReleased(impl_->pointer_released_token);
+        impl_->window.PointerMoved(impl_->pointer_moved_token);
+        impl_->window.SizeChanged(impl_->size_changed_token);
+        impl_->window.Closed(impl_->closed_token);
+        impl_->events_attached = false;
+        impl_->window_handler = {};
+        return {WinRtStatus::Success, {}, {}};
+    } catch (const winrt::hresult_error& e) {
+        return {WinRtStatus::DispatchFailed, {}, e.message().c_str()};
+    } catch (...) {
+        return {WinRtStatus::DispatchFailed, {}, L"Unable to detach CoreWindow events."};
+    }
+#else
+    return {WinRtStatus::BackendUnavailable, {}, L"CoreWindow event backend unavailable."};
+#endif
+}
+
+WinRtResult WinRtPlatform::ActivateCoreWindow() noexcept {
+    if (!initialized_) return {WinRtStatus::NotInitialized, {}, L"WinRT is not initialized."};
+    if (std::this_thread::get_id() != owner_thread_)
+        return {WinRtStatus::WrongThread, {}, L"Activate CoreWindow on the UI thread."};
+#if defined(GAMEHUB_HAS_CPPWINRT)
+    try {
+        if (!impl_->window) {
+            const auto captured = CaptureCurrentThreadDispatcher();
+            if (!captured.Succeeded()) return captured;
+        }
+        impl_->window.Activate();
+        return {WinRtStatus::Success, {}, {}};
+    } catch (const winrt::hresult_error& e) {
+        return {WinRtStatus::DispatchFailed, {}, e.message().c_str()};
+    } catch (...) {
+        return {WinRtStatus::DispatchFailed, {}, L"Unable to activate CoreWindow."};
+    }
+#else
+    return {WinRtStatus::BackendUnavailable, {}, L"CoreWindow backend unavailable."};
+#endif
+}
+
+bool WinRtPlatform::HasCoreWindow() const noexcept {
+#if defined(GAMEHUB_HAS_CPPWINRT)
+    return initialized_ && impl_ && static_cast<bool>(impl_->window);
+#else
+    return false;
+#endif
 }
 
 } // namespace gamehub::platform::winrt
