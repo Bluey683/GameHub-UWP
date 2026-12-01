@@ -28,6 +28,8 @@ struct LoadedPeImage {
     std::uint32_t relocation_size{};
     std::uint32_t import_rva{};
     std::uint32_t import_size{};
+    std::uint32_t delay_import_rva{};
+    std::uint32_t delay_import_size{};
 };
 
 struct PeImportSymbol {
@@ -53,6 +55,8 @@ public:
     [[nodiscard]] static PeLoadStatus ApplyRelocations(
         LoadedPeImage& image, std::uint64_t guest_load_address) noexcept;
     [[nodiscard]] static PeLoadStatus ResolveImports(
+        LoadedPeImage& image, PeImportResolver resolver, void* context) noexcept;
+    [[nodiscard]] static PeLoadStatus ResolveDelayImports(
         LoadedPeImage& image, PeImportResolver resolver, void* context) noexcept;
     [[nodiscard]] static VirtualMemoryStatus Unload(LoadedPeImage& image) noexcept;
 };
