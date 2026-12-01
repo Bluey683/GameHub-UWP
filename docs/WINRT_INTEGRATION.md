@@ -32,6 +32,37 @@ On Windows, provide the C++/WinRT headers (normally through the Windows SDK / C+
 - Use a dispatcher/async bridge for UI-thread-bound work; do not block the CoreWindow thread waiting for asynchronous WinRT operations.
 - Treat apartment initialization failures as normal runtime errors.
 
+## Example
+
+```cpp
+const auto operationId = platform.StartAsync(
+    [](const std::function<bool()>& is_cancelled) {
+        // Replace this demonstration loop with bounded background work.
+        for (int step = 0; step < 100; ++step) {
+            if (is_cancelled()) {
+                return WinRtResult{WinRtStatus::Cancelled, {}, L"Stopped by request."};
+            }
+            // Do a small unit of work here.
+        }
+        return WinRtResult{WinRtStatus::Success, L"Finished", {}};
+    },
+    [&platform](WinRtResult result) {
+        // Completion is not on the UI thread.
+        platform.DispatchToUi([result = std::move(result)] {
+            // Update CoreWindow-owned UI state here.
+        });
+    });
+
+if (operationId == 0) {
+    // The operation could not be started.
+}
+
+// Later, if needed:
+// platform.CancelAsync(operationId);
+```
+
+Call lifecycle, dispatcher, and operation-management methods from the WinRT owner/UI thread. Keep background work bounded and cooperative; never block the CoreWindow thread waiting for completion.
+
 ## Xbox/UWP constraints
 
 This adapter does not grant additional capabilities and does not bypass package identity, capability declarations, API contracts, or Xbox restrictions. Availability must be checked for each WinRT API on the actual target device and package. It does not yet provide a CoreWindow event loop, storage picker, file access layer, networking, Xbox user identity, achievements, or controller integration.
