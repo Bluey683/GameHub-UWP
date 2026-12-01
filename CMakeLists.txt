@@ -17,10 +17,19 @@ target_include_directories(gamehub_pe PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
+add_library(gamehub_jit STATIC
+    src/runtime/jit/JitEngine.cpp
+)
+target_include_directories(gamehub_jit PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
 if(MSVC)
     target_compile_options(gamehub_pe PRIVATE /W4 /permissive- /EHsc)
+    target_compile_options(gamehub_jit PRIVATE /W4 /permissive- /EHsc)
 else()
     target_compile_options(gamehub_pe PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+    target_compile_options(gamehub_jit PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
 endif()
 
 add_executable(pe-inspect
