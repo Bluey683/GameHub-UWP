@@ -142,7 +142,8 @@ ParseResult inspect_file(const std::filesystem::path& path) {
         };
         if (!read_directory(1, image.import_rva, image.import_size) ||
             !read_directory(5, image.relocation_rva, image.relocation_size) ||
-            !read_directory(13, image.delay_import_rva, image.delay_import_size)) {
+            !read_directory(13, image.delay_import_rva, image.delay_import_size) ||
+            !read_directory(9, image.tls_rva, image.tls_size)) {
             return failure("Import or relocation directory is truncated.");
         }
     }
