@@ -90,6 +90,16 @@ Added `src/runtime/wine/WineGuestProcess.h/.cpp` and `tests/WineGuestProcessTest
 
 This is process bookkeeping only, not process creation in the Windows/Wine sense. It does not launch arbitrary EXE files, map PE sections, resolve imports, create guest threads, implement WoW64, or run x86/x64 code. The CMake target `gamehub-wine-process-tests` was added; tests have not yet been built or run. The manager is currently intended for single-threaded orchestration and is not internally synchronized.
 
+### PE32/PE64 image mapping milestone
+
+Added `WinePeImageLoader.h/.cpp` and `tests/WinePeImageLoaderTests.cpp`:
+- accepts already-parsed PE metadata plus the original file bytes;
+- validates image-size limit (256 MiB), entry-point range, section raw-file bounds, virtual-image bounds, and section overlap;
+- reserves read/write memory through the existing `WineVirtualMemory` adapter, zeroes the image buffer, and copies each section's raw bytes to its virtual address;
+- releases the mapped allocation through the same virtual-memory adapter.
+
+This is an early section mapper, not a complete Windows PE loader. It does not copy PE headers, apply base relocations, resolve imports/delay imports, process TLS callbacks, set per-section protections, register unwind metadata, create a CPU context, or execute the entry point. Memory remains read/write and non-executable. On non-Windows hosts the current memory backend returns `BackendUnavailable`. Xbox UWP behavior remains unvalidated. CMake target `gamehub-wine-pe-loader-tests` was added but has not been built or run.
+
 ## Proposed version baseline
 
 Evaluate upstream Wine 11.0 first. Its release notes describe the new WoW64 architecture as fully supported, allowing 32-bit Windows applications to run in a 64-bit host environment. This is a useful PE32-on-x64 baseline, but it does not prove compatibility with Xbox or UWP.
