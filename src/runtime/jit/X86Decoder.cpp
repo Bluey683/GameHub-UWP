@@ -43,6 +43,7 @@ DecodeResult DecodeBasicX86(GuestArchitecture architecture,
 
         const auto op = code[i++];
         DecodedInstruction ins{};
+        ins.operand64 = rex_w;
         bool needs_modrm = false;
         std::size_t immediate_size = 0;
         bool signed_immediate = false;
@@ -95,6 +96,7 @@ DecodeResult DecodeBasicX86(GuestArchitecture architecture,
             const auto reg = static_cast<std::uint8_t>((ins.modrm >> 3u) & 7u);
             const auto rm = static_cast<std::uint8_t>(ins.modrm & 7u);
             ins.register_index = static_cast<std::uint8_t>(reg | ((rex & 4u) ? 8u : 0u));
+            ins.rm_register_index = static_cast<std::uint8_t>(rm | ((rex & 1u) ? 8u : 0u));
 
             std::size_t displacement_size = 0;
             if (mod != 3 && rm == 4) {
