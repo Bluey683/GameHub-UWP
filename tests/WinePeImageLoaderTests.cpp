@@ -1,8 +1,25 @@
 #include "runtime/wine/WinePeImageLoader.h"
 
+#include <array>
 #include <cassert>
 #include <cstdint>
+#include <cstring>
 #include <vector>
+
+namespace {
+template<class T>
+void Put(std::uint8_t* p, std::size_t offset, T value) {
+    std::memcpy(p + offset, &value, sizeof(value));
+}
+bool ResolveTestImport(void*, const gamehub::wine::PeImportSymbol& symbol,
+                       std::uint64_t& address) noexcept {
+    if (symbol.dll_name != "sample.dll" || symbol.by_ordinal ||
+        symbol.symbol_name != "ImportedFunction")
+        return false;
+    address = 0x12345678;
+    return true;
+}
+}
 
 int main() {
     using namespace gamehub;
@@ -10,7 +27,9 @@ int main() {
     metadata.format = pe::Format::Pe32;
     metadata.machine = 0x014c;
     metadata.section_count = 1;
+    metadata.headers_size = 0x200;
     metadata.image_size = 0x3000;
+    metadata.image_base = 0x400000;
     metadata.entry_point_rva = 0x1000;
     metadata.sections.push_back(pe::Section{".text", 4, 0x1000, 4, 0x200, 0x60000020});
     std::vector<std::uint8_t> bytes(0x204, 0);
@@ -40,5 +59,54 @@ int main() {
     bad = metadata;
     bad.image_size = static_cast<std::uint32_t>(WinePeImageLoader::MaximumImageSize + 1);
     assert(WinePeImageLoader::Load(bad, bytes, loaded) == PeLoadStatus::ImageTooLarge);
+
+    // Exercise x86 HIGHLOW relocation against an explicit guest virtual address.
+    std::array<std::uint8_t, 0x400> relocation_image{};
+    Put<std::uint32_t>(relocation_image.data(), 0x204, 0x401234);
+    Put<std::uint32_t>(relocation_image.data(), 0x100, 0x200);
+    Put<std::uint32_t>(relocation_image.data(), 0x104, 10);
+    Put<std::uint16_t>(relocation_image.data(), 0x108, 0x3004);
+    LoadedPeImage reloc{};
+    reloc.base = relocation_image.data();
+    reloc.size = relocation_image.size();
+    reloc.format = pe::Format::Pe32;
+    reloc.preferred_image_base = 0x400000;
+    reloc.relocation_rva = 0x100;
+    reloc.relocation_size = 10;
+    assert(WinePeImageLoader::ApplyRelocations(reloc, 0x500000) == PeLoadStatus::Success);
+    std::uint32_t relocated{};
+    std::memcpy(&relocated, relocation_image.data() + 0x204, sizeof(relocated));
+    assert(relocated == 0x501234);
+
+    // Exercise a named PE32 import and IAT patching through a caller-supplied resolver.
+    std::array<std::uint8_t, 0x400> import_image{};
+    Put<std::uint32_t>(import_image.data(), 0x100, 0x1A0); // OriginalFirstThunk
+    Put<std::uint32_t>(import_image.data(), 0x10C, 0x180); // DLL name
+    Put<std::uint32_t>(import_image.data(), 0x110, 0x1C0); // FirstThunk
+    std::memcpy(import_image.data() + 0x180, "sample.dll", 11);
+    Put<std::uint32_t>(import_image.data(), 0x1A0, 0x1E0);
+    Put<std::uint32_t>(import_image.data(), 0x1A4, 0);
+    Put<std::uint16_t>(import_image.data(), 0x1E0, 0); // hint
+    std::memcpy(import_image.data() + 0x1E2, "ImportedFunction", 17);
+    Put<std::uint32_t>(import_image.data(), 0x1C0, 0);
+    LoadedPeImage imports{};
+    imports.base = import_image.data();
+    imports.size = import_image.size();
+    imports.format = pe::Format::Pe32;
+    imports.import_rva = 0x100;
+    imports.import_size = 40; // descriptor plus all-zero terminator
+    assert(WinePeImageLoader::ResolveImports(imports, ResolveTestImport, nullptr) ==
+           PeLoadStatus::Success);
+    std::uint32_t iat{};
+    std::memcpy(&iat, import_image.data() + 0x1C0, sizeof(iat));
+    assert(iat == 0x12345678);
+
+    LoadedPeImage no_reloc{};
+    no_reloc.base = relocation_image.data();
+    no_reloc.size = relocation_image.size();
+    no_reloc.format = pe::Format::Pe64;
+    no_reloc.preferred_image_base = 0x140000000ULL;
+    assert(WinePeImageLoader::ApplyRelocations(no_reloc, 0x140001000ULL) ==
+           PeLoadStatus::RelocationRequired);
     return 0;
 }
