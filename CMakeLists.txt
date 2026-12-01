@@ -17,8 +17,13 @@ add_library(gamehub_pe STATIC src/pe/PeImage.cpp)
 target_include_directories(gamehub_pe PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 include(CheckIncludeFileCXX)
+set(GAMEHUB_CPPWINRT_DEFAULT OFF)
+if(CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
+    set(GAMEHUB_CPPWINRT_DEFAULT ON)
+endif()
 option(GAMEHUB_ENABLE_CPPWINRT
-    "Enable the C++/WinRT adapter when building a Windows Store/UWP target" OFF)
+    "Enable the C++/WinRT adapter when building a Windows Store/UWP target"
+    ${GAMEHUB_CPPWINRT_DEFAULT})
 add_library(gamehub_winrt STATIC src/platform/winrt/WinRtPlatform.cpp)
 target_include_directories(gamehub_winrt PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 if(WIN32 AND GAMEHUB_ENABLE_CPPWINRT)
