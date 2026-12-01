@@ -102,6 +102,7 @@ ParseResult inspect_file(const std::filesystem::path& path) {
     std::size_t directory_offset{};
     std::size_t directory_count_offset{};
     if (magic == 0x10B) {
+        if (optional_size < 96) return failure("PE32 optional header is too small.");
         image.format = Format::Pe32;
         directory_offset = 96;
         directory_count_offset = 92;
@@ -110,6 +111,7 @@ ParseResult inspect_file(const std::filesystem::path& path) {
             return failure("PE32 image base is truncated.");
         image.image_base = image_base32;
     } else if (magic == 0x20B) {
+        if (optional_size < 112) return failure("PE32+ optional header is too small.");
         image.format = Format::Pe32Plus;
         directory_offset = 112;
         directory_count_offset = 108;
