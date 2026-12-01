@@ -13,6 +13,12 @@ Requested two-view design:
 
 Whether two independently visible CoreWindow views are supported in the target Xbox app lifecycle must be validated on-device. The design must fall back to one view with switchable renderers if the platform does not permit simultaneous presentation.
 
+## WinRT platform adapter
+
+`src/platform/winrt/` provides a small C++/WinRT boundary that can initialize and shut down the calling thread's WinRT apartment and create/normalize `Windows.Foundation.Uri` values. The public header does not expose WinRT projection types, so non-Windows development builds can compile and report `BackendUnavailable`. The adapter is deliberately opt-in at compile time when `winrt/Windows.Foundation.h` is available. Initialize and shut down on the same thread; do not call apartment shutdown while WinRT objects from that apartment remain in use.
+
+This is a foundation, not a complete WinRT implementation or a guarantee that every Windows Runtime class is available to an Xbox UWP package. Each API must be checked against the Xbox/UWP contract and package capabilities. The application shell, CoreWindow dispatch, async operation orchestration, storage, and controller APIs remain separate follow-up integrations.
+
 ## Graphics
 
 - D3D11 renderer: independent device, swap chain, resources, and presentation.
