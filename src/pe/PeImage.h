@@ -27,6 +27,12 @@ struct ImageInfo {
     std::uint16_t section_count{};
     std::uint32_t entry_point_rva{};
     std::uint32_t image_size{};
+    std::uint32_t headers_size{};
+    std::uint64_t image_base{};
+    std::uint32_t import_rva{};
+    std::uint32_t import_size{};
+    std::uint32_t relocation_rva{};
+    std::uint32_t relocation_size{};
     std::uint16_t subsystem{};
     std::vector<Section> sections;
 };
