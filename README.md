@@ -22,6 +22,7 @@ The PE inspector parses executable metadata only; it does not map, execute, or J
 
 - `src/pe/`: bounds-checked PE32 / PE32+ metadata parser.
 - `src/runtime/jit/`: policy-gated x86/x64 JIT orchestration scaffold.
+- `src/runtime/wine/`: fail-closed WineHost capability contract; no Wine runtime is integrated yet.
 - `src/platform/winrt/`: optional C++/WinRT platform adapter with CoreDispatcher scheduling and cancellable thread-pool operations; reports unavailable when required C++/WinRT headers are not present.
 - `tools/pe-inspect/`: host-side command-line inspection tool for development and tests.
 - `docs/ARCHITECTURE.md`: component boundaries and Xbox implementation plan.
@@ -45,4 +46,4 @@ Run the PE inspector:
 
 ## Current status
 
-The PE inspector, WinRT adapter, and JIT orchestration scaffold are development foundations, not an Xbox-installable compatibility runtime. WinRT support is an initial adapter only; it does not yet implement the full Xbox application shell, account access, package activation, or arbitrary WinRT API forwarding. Wine remains a porting plan; no Wine binaries or Xbox WineHost adaptation are integrated. JIT remains disabled by default and has no instruction translator or executable backend.
+The PE inspector, WinRT adapter, and JIT orchestration scaffold are development foundations, not an Xbox-installable compatibility runtime. WinRT support is an initial adapter only; it does not yet implement the full Xbox application shell, account access, package activation, or arbitrary WinRT API forwarding. Wine remains a porting plan; only a fail-closed WineHost capability scaffold is present, with no POSIX compatibility implementation or Wine binaries. JIT remains disabled by default and has no instruction translator or executable backend.
