@@ -27,6 +27,7 @@ The PE inspector parses executable metadata only; the experimental mapper copies
 - `tools/pe-inspect/`: host-side command-line inspection tool for development and tests.
 - `docs/ARCHITECTURE.md`: component boundaries and Xbox implementation plan.
 - `docs/WINE_PORT.md`: Wine port feasibility, host requirements, and integration milestones.
+- `docs/TIRAMISU_INTEGRATION.md`: source-level assessment of the Tiramisu Xbox UWP runtime, overlap analysis, staged integration plan, and MIT/third-party license requirements.
 - `docs/JIT_DESIGN.md`: JIT architecture, safety gates, and required validation.
 
 ## Build
