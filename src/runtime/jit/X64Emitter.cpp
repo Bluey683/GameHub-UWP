@@ -12,6 +12,14 @@ void Emit64(std::vector<std::uint8_t>& out, std::uint64_t value) {
     for (unsigned shift = 0; shift < 64; shift += 8)
         out.push_back(static_cast<std::uint8_t>(value >> shift));
 }
+void EmitRegisterBinary(std::vector<std::uint8_t>& out, std::uint8_t opcode,
+                        std::uint8_t reg, std::uint8_t rm, bool wide) {
+    const auto rex = static_cast<std::uint8_t>(0x40u | (wide ? 8u : 0u) |
+        (reg >= 8 ? 4u : 0u) | (rm >= 8 ? 1u : 0u));
+    if (rex != 0x40) out.push_back(rex);
+    out.push_back(opcode);
+    out.push_back(static_cast<std::uint8_t>(0xC0u | ((reg & 7u) << 3u) | (rm & 7u)));
+}
 }
 X64TranslationResult TranslateBasicToX64(
     GuestArchitecture guest_architecture, std::span<const std::uint8_t> guest_code) {
@@ -36,12 +44,34 @@ X64TranslationResult TranslateBasicToX64(
             result.machine_code.push_back(static_cast<std::uint8_t>(0xB8u + (ins.register_index & 7u)));
             Emit64(result.machine_code, ins.immediate);
             break;
+        case X86Opcode::MovRmReg:
+        case X86Opcode::MovRegRm:
+        case X86Opcode::AddRmReg:
+        case X86Opcode::AddRegRm:
+        case X86Opcode::SubRmReg:
+        case X86Opcode::SubRegRm:
         case X86Opcode::XorRmReg:
-            if (!ins.has_modrm || ins.modrm != 0xC0)
-                return Fail(guest_offset, "Only XOR EAX,EAX is supported by this emitter.");
-            result.machine_code.push_back(0x31);
-            result.machine_code.push_back(0xC0);
+        case X86Opcode::XorRegRm: {
+            if (!ins.has_modrm || (ins.modrm >> 6u) != 3u || ins.has_sib || ins.displacement != 0)
+                return Fail(guest_offset, "Emitter currently supports register-register ModRM only.");
+            if (ins.operand64 && guest_architecture != GuestArchitecture::X64)
+                return Fail(guest_offset, "64-bit operand is invalid for an x86 guest.");
+            std::uint8_t opcode = 0;
+            switch (ins.opcode) {
+            case X86Opcode::MovRmReg: opcode = 0x89; break;
+            case X86Opcode::MovRegRm: opcode = 0x8B; break;
+            case X86Opcode::AddRmReg: opcode = 0x01; break;
+            case X86Opcode::AddRegRm: opcode = 0x03; break;
+            case X86Opcode::SubRmReg: opcode = 0x29; break;
+            case X86Opcode::SubRegRm: opcode = 0x2B; break;
+            case X86Opcode::XorRmReg: opcode = 0x31; break;
+            case X86Opcode::XorRegRm: opcode = 0x33; break;
+            default: break;
+            }
+            EmitRegisterBinary(result.machine_code, opcode, ins.register_index,
+                               ins.rm_register_index, ins.operand64);
             break;
+        }
         default:
             return Fail(guest_offset, "Instruction is decoded but not supported by the x64 emitter.");
         }
