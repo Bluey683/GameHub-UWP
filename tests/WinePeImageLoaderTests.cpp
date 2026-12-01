@@ -125,6 +125,31 @@ int main() {
     std::memcpy(&delay_iat, delay_image.data() + 0x1C0, sizeof(delay_iat));
     assert(delay_iat == 0x12345678);
 
+    // PE export directory: named, ordinal-only and forwarded entries.
+    std::array<std::uint8_t, 0x500> export_image{};
+    Put<std::uint32_t>(export_image.data(), 0x100 + 16, 1); // ordinal base
+    Put<std::uint32_t>(export_image.data(), 0x100 + 20, 3); // function count
+    Put<std::uint32_t>(export_image.data(), 0x100 + 24, 1); // name count
+    Put<std::uint32_t>(export_image.data(), 0x100 + 28, 0x180);
+    Put<std::uint32_t>(export_image.data(), 0x100 + 32, 0x190);
+    Put<std::uint32_t>(export_image.data(), 0x100 + 36, 0x1A0);
+    Put<std::uint32_t>(export_image.data(), 0x180, 0x220);
+    Put<std::uint32_t>(export_image.data(), 0x184, 0x230);
+    Put<std::uint32_t>(export_image.data(), 0x188, 0x140); // Forwarder string inside export directory
+    Put<std::uint32_t>(export_image.data(), 0x190, 0x1B0);
+    Put<std::uint16_t>(export_image.data(), 0x1A0, 0);
+    std::memcpy(export_image.data() + 0x1B0, "NamedExport", 12);
+    std::memcpy(export_image.data() + 0x140, "OTHER.Func", 11);
+    LoadedPeImage export_loaded{};
+    export_loaded.base = export_image.data(); export_loaded.size = export_image.size();
+    export_loaded.export_rva = 0x100; export_loaded.export_size = 0x80;
+    std::vector<PeExportSymbol> exports;
+    assert(WinePeImageLoader::InspectExports(export_loaded, exports) == PeLoadStatus::Success);
+    assert(exports.size() == 3);
+    assert(exports[0].name == "NamedExport" && exports[0].ordinal == 1 && !exports[0].forwarded);
+    assert(exports[1].name.empty() && exports[1].ordinal == 2);
+    assert(exports[2].forwarded && exports[2].forwarder == "OTHER.Func");
+
     // TLS metadata inspection is bounded and never invokes guest callbacks.
     std::array<std::uint8_t, 0x400> tls_image{};
     Put<std::uint32_t>(tls_image.data(), 0x80 + 12, 0x400120);
