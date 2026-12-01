@@ -141,7 +141,8 @@ ParseResult inspect_file(const std::filesystem::path& path) {
                 entry + 8U > optional + optional_size) return false;
             return read_le(bytes, entry, rva) && read_le(bytes, entry + 4, size);
         };
-        if (!read_directory(1, image.import_rva, image.import_size) ||
+        if (!read_directory(0, image.export_rva, image.export_size) ||
+            !read_directory(1, image.import_rva, image.import_size) ||
             !read_directory(5, image.relocation_rva, image.relocation_size) ||
             !read_directory(13, image.delay_import_rva, image.delay_import_size) ||
             !read_directory(9, image.tls_rva, image.tls_size)) {
