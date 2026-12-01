@@ -27,6 +27,9 @@ if(WIN32)
     endif()
 endif()
 
+add_library(gamehub_wine_host STATIC src/runtime/wine/WineHost.cpp)
+target_include_directories(gamehub_wine_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
 add_library(gamehub_jit STATIC
     src/runtime/jit/JitEngine.cpp
     src/runtime/jit/X86Decoder.cpp
@@ -37,10 +40,12 @@ target_include_directories(gamehub_jit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 if(MSVC)
     target_compile_options(gamehub_pe PRIVATE /W4 /permissive- /EHsc)
     target_compile_options(gamehub_winrt PRIVATE /W4 /permissive- /EHsc)
+    target_compile_options(gamehub_wine_host PRIVATE /W4 /permissive- /EHsc)
     target_compile_options(gamehub_jit PRIVATE /W4 /permissive- /EHsc)
 else()
     target_compile_options(gamehub_pe PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
     target_compile_options(gamehub_winrt PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+    target_compile_options(gamehub_wine_host PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
     target_compile_options(gamehub_jit PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
 endif()
 
@@ -48,6 +53,9 @@ add_executable(pe-inspect tools/pe-inspect/main.cpp)
 target_link_libraries(pe-inspect PRIVATE gamehub_pe)
 
 enable_testing()
+add_executable(gamehub-wine-host-tests tests/WineHostTests.cpp)
+target_link_libraries(gamehub-wine-host-tests PRIVATE gamehub_wine_host)
+add_test(NAME gamehub-wine-host-tests COMMAND gamehub-wine-host-tests)
 add_executable(gamehub-jit-tests tests/JitEngineTests.cpp)
 target_link_libraries(gamehub-jit-tests PRIVATE gamehub_jit)
 add_test(NAME gamehub-jit-tests COMMAND gamehub-jit-tests)
