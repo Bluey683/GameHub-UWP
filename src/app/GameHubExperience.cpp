@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <utility>
 
 namespace gamehub::app {
 namespace {
@@ -21,8 +22,9 @@ bool IsSafeArchivePath(const std::string& path) {
     while (start <= path.size()) {
         const auto end = path.find('/', start);
         const auto part = path.substr(start, end == std::string::npos ? end : end - start);
-        if (part == ".." || part == "." || part.empty()) return false;
+        if (part == ".." || part == "." || (part.empty() && end != std::string::npos)) return false;
         if (end == std::string::npos) break;
+        if (end + 1 == path.size()) break; // ZIP directory entry ending in '/'.
         start = end + 1;
     }
     return true;
