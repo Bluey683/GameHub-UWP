@@ -30,6 +30,7 @@ endif()
 add_library(gamehub_wine_host STATIC
     src/runtime/wine/WineHost.cpp
     src/runtime/wine/WineVirtualMemory.cpp
+    src/runtime/wine/WineThreading.cpp
 )
 target_include_directories(gamehub_wine_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
@@ -62,6 +63,9 @@ add_test(NAME gamehub-wine-host-tests COMMAND gamehub-wine-host-tests)
 add_executable(gamehub-wine-vm-tests tests/WineVirtualMemoryTests.cpp)
 target_link_libraries(gamehub-wine-vm-tests PRIVATE gamehub_wine_host)
 add_test(NAME gamehub-wine-vm-tests COMMAND gamehub-wine-vm-tests)
+add_executable(gamehub-wine-threading-tests tests/WineThreadingTests.cpp)
+target_link_libraries(gamehub-wine-threading-tests PRIVATE gamehub_wine_host)
+add_test(NAME gamehub-wine-threading-tests COMMAND gamehub-wine-threading-tests)
 add_executable(gamehub-jit-tests tests/JitEngineTests.cpp)
 target_link_libraries(gamehub-jit-tests PRIVATE gamehub_jit)
 add_test(NAME gamehub-jit-tests COMMAND gamehub-jit-tests)
