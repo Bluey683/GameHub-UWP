@@ -94,3 +94,18 @@ or execute guest code. The group-1 immediate extension is recorded for a
 future translator; semantic execution is not implemented. Expand coverage
 against a trusted disassembler and add fuzzing before using it on untrusted
 executables.
+
+
+## Initial x64 emitter milestone
+
+`src/runtime/jit/X64Emitter.cpp` translates only NOP, RET, INT3, MOV
+register-immediate (32/64-bit), and the exact XOR EAX,EAX form into x64
+machine-code bytes. Unsupported decoded instructions fail closed. This is
+not yet a general x86-to-x64 translator: it does not maintain a guest CPU
+state, virtualize registers, reproduce flags, resolve branches/calls, or
+bridge Windows APIs and calling conventions.
+
+The emitted bytes remain ordinary data. No executable memory is allocated
+and no generated code is invoked. JIT policy remains disabled by default.
+`tests/X64EmitterTests.cpp` checks emitted byte sequences and rejection of
+unsupported operations.
