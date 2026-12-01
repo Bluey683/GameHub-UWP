@@ -36,7 +36,15 @@ Planned layers:
 
 PE32 means the 32-bit optional-header format (normally x86); PE32+ is the 64-bit optional-header format (normally x64). File format support alone does not imply that an executable can run.
 
-## Wine port feasibility\n\nUpstream Wine is primarily designed to run Windows applications on POSIX hosts. It is not a drop-in runtime for a Windows UWP application. An Xbox port would require a substantial host layer for Wine's expected POSIX process, thread, memory, synchronization, filesystem, socket, and dynamic-loading facilities, plus adapted graphics/audio drivers. Xbox UWP may not expose all required facilities. See [WINE_PORT.md](WINE_PORT.md). Do not claim Wine is integrated until a reproducible build and Xbox runtime smoke tests pass.\n\n## JIT security and platform feasibility
+## Wine port feasibility
+
+Upstream Wine is primarily designed to run Windows applications on POSIX hosts. It is not a drop-in runtime for a Windows UWP application. An Xbox port would require a substantial host layer for Wine's expected POSIX process, thread, memory, synchronization, filesystem, socket, and dynamic-loading facilities, plus adapted graphics/audio drivers. Xbox UWP may not expose all required facilities. See [WINE_PORT.md](WINE_PORT.md).
+
+## JIT subsystem
+
+The initial x86/x64 JIT orchestration scaffold is in `src/runtime/jit/`. It provides architecture selection, policy checks, a bounded block cache, and an abstract compiler backend. It does not yet decode instructions, translate CPU semantics, allocate executable memory, or execute generated code. JIT is disabled by default until the target Xbox UWP executable-memory and instruction-cache behavior is validated. See [JIT_DESIGN.md](JIT_DESIGN.md).
+
+## Security and platform feasibility
 
 JIT compilation requires executable memory and correct instruction-cache handling. The implementation must follow the platform's permitted memory-protection transitions and must never assume unrestricted VirtualAlloc/VirtualProtect behavior. Do not disable platform security or attempt to bypass package restrictions. If dynamic code is prohibited or unavailable, use an interpreter or a supported precompiled path.
 
@@ -53,7 +61,12 @@ Steam and Epic support is not equivalent to embedding their desktop clients. Pre
 - [ ] Validate D3D11 and D3D12 renderers independently.
 - [ ] Evaluate Mesa3D UWP build feasibility.
 - [ ] Evaluate GLFW CoreWindow platform adaptation.
-- [ ] Evaluate Wine 11.0 host requirements and Xbox UWP feasibility.\n- [ ] Prototype a minimal WineHost abstraction using only documented UWP APIs.\n- [ ] Build and package an Xbox-compatible Wine runtime (not yet implemented).\n- [ ] Validate Wine WoW64 PE32 and PE64 smoke tests.
-- [ ] Prototype PE loading only after sandbox and memory constraints are validated.
-- [ ] Evaluate JIT feasibility; retain interpreter fallback.
+- [ ] Evaluate Wine 11.0 host requirements and Xbox UWP feasibility.
+- [ ] Prototype a minimal WineHost abstraction using only documented UWP APIs.
+- [ ] Build and package an Xbox-compatible Wine runtime.
+- [ ] Validate Wine WoW64 PE32 and PE64 smoke tests.
+- [x] Add policy-gated x86/x64 JIT orchestration scaffold.
+- [ ] Implement and validate an instruction decoder and x86/x64 translator.
+- [ ] Validate Xbox executable-memory policy before enabling a native JIT backend.
+- [ ] Add an interpreter fallback and differential CPU tests.
 - [ ] Add Steam/Epic Games library metadata adapters.
