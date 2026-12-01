@@ -27,7 +27,10 @@ if(WIN32)
     endif()
 endif()
 
-add_library(gamehub_wine_host STATIC src/runtime/wine/WineHost.cpp)
+add_library(gamehub_wine_host STATIC
+    src/runtime/wine/WineHost.cpp
+    src/runtime/wine/WineVirtualMemory.cpp
+)
 target_include_directories(gamehub_wine_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 add_library(gamehub_jit STATIC
@@ -56,6 +59,9 @@ enable_testing()
 add_executable(gamehub-wine-host-tests tests/WineHostTests.cpp)
 target_link_libraries(gamehub-wine-host-tests PRIVATE gamehub_wine_host)
 add_test(NAME gamehub-wine-host-tests COMMAND gamehub-wine-host-tests)
+add_executable(gamehub-wine-vm-tests tests/WineVirtualMemoryTests.cpp)
+target_link_libraries(gamehub-wine-vm-tests PRIVATE gamehub_wine_host)
+add_test(NAME gamehub-wine-vm-tests COMMAND gamehub-wine-vm-tests)
 add_executable(gamehub-jit-tests tests/JitEngineTests.cpp)
 target_link_libraries(gamehub-jit-tests PRIVATE gamehub_jit)
 add_test(NAME gamehub-jit-tests COMMAND gamehub-jit-tests)
