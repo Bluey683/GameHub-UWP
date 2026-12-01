@@ -28,7 +28,7 @@ bool WineSockets::IsBackendAvailable() noexcept {
 }
 
 bool WineSockets::IsValidIpv4(const char* address) noexcept {
-    if (address == nullptr || address[0] == '\\0') {
+    if (address == nullptr || address[0] == '\0') {
         return false;
     }
     const std::string_view input(address);
