@@ -43,3 +43,20 @@ cast to a function pointer or executed.
 4. Xbox-specific executable-memory and instruction-cache capability test.
 5. Wine ABI and exception integration tests.
 6. Confirm that generated code is never run when policy denies JIT.
+
+
+## Initial automated tests
+
+`tests/JitEngineTests.cpp` exercises the default-deny policy, backend dispatch,
+architecture separation, bounded cache lookup, and cache clearing with a fake
+backend. The fake backend returns inert byte buffers; it does not emit valid
+machine code and is never executed. Run with:
+
+```sh
+cmake -S . -B build
+cmake --build build --config Release
+ctest --test-dir build --output-on-failure
+```
+
+These tests validate orchestration only. They do not validate instruction
+decoding, translation correctness, Xbox executable memory, or Wine execution.
