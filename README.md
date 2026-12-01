@@ -16,13 +16,13 @@ GameHub is an experimental Xbox Developer Mode game-library and compatibility-ru
 
 This repository does **not** claim that arbitrary Windows games, Steam, or Epic Games Launcher can run on Xbox. Xbox Developer Mode is a restricted UWP environment, not unrestricted desktop Windows. Compatibility depends on each game's APIs, CPU architecture, graphics interfaces, DRM, anti-cheat, services, and available system calls.
 
-The PE inspector parses executable metadata only; the guest-process manager can register PE32/PE64 metadata and track lifecycle state, but it does not map, execute, or JIT untrusted binaries. The JIT scaffold currently does not translate instructions, allocate executable memory, or execute generated code.
+The PE inspector parses executable metadata only; the guest-process manager tracks PE32/PE64 lifecycle, and the experimental mapper copies validated section bytes into read/write memory. Neither component relocates, resolves imports, applies final section protections, or executes untrusted binaries. The JIT scaffold currently does not translate instructions, allocate executable memory, or execute generated code.
 
 ## Repository layout
 
 - `src/pe/`: bounds-checked PE32 / PE32+ metadata parser.
 - `src/runtime/jit/`: policy-gated x86/x64 JIT orchestration scaffold.
-- `src/runtime/wine/`: fail-closed WineHost capability contract, read/write-only virtual-memory adapter, and basic thread/synchronization wrappers, and app-data file descriptor I/O, packaged DLL loading, basic IPv4 TCP sockets, a C++ exception boundary, cooperative signal queue, and PE32/PE64 guest-process lifecycle registry; no guest PE execution backend or Wine runtime is integrated yet.
+- `src/runtime/wine/`: fail-closed WineHost capability contract, read/write-only virtual-memory adapter, and basic thread/synchronization wrappers, and app-data file descriptor I/O, packaged DLL loading, basic IPv4 TCP sockets, a C++ exception boundary, cooperative signal queue, PE32/PE64 guest-process lifecycle registry, and bounded PE section mapper; no guest PE execution backend or Wine runtime is integrated yet.
 - `src/platform/winrt/`: optional C++/WinRT platform adapter with CoreDispatcher scheduling and cancellable thread-pool operations; reports unavailable when required C++/WinRT headers are not present.
 - `tools/pe-inspect/`: host-side command-line inspection tool for development and tests.
 - `docs/ARCHITECTURE.md`: component boundaries and Xbox implementation plan.
@@ -46,4 +46,4 @@ Run the PE inspector:
 
 ## Current status
 
-The PE inspector, WinRT adapter, and JIT orchestration scaffold are development foundations, not an Xbox-installable compatibility runtime. WinRT support is an initial adapter only; it does not yet implement the full Xbox application shell, account access, package activation, or arbitrary WinRT API forwarding. Wine remains a porting plan; only a fail-closed WineHost capability scaffold and metadata-only guest-process registry are present, with no POSIX compatibility implementation, guest process loader/executor, or Wine binaries. JIT remains disabled by default and has no instruction translator or executable backend.
+The PE inspector, WinRT adapter, and JIT orchestration scaffold are development foundations, not an Xbox-installable compatibility runtime. WinRT support is an initial adapter only; it does not yet implement the full Xbox application shell, account access, package activation, or arbitrary WinRT API forwarding. Wine remains a porting plan; only a fail-closed WineHost capability scaffold and metadata-only guest-process registry and a read/write-only PE section mapper are present, with no POSIX compatibility implementation, guest process loader/executor, or Wine binaries. JIT remains disabled by default and has no instruction translator or executable backend.
