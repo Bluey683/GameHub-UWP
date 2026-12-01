@@ -1,6 +1,7 @@
 #include "runtime/wine/WineModuleLoader.h"
 
 #include <limits>
+#include <string>
 #include <utility>
 
 #if defined(_WIN32)
