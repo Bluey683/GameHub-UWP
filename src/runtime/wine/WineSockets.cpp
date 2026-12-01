@@ -1,14 +1,15 @@
 #include "runtime/wine/WineSockets.h"
 
+#include <climits>
 #include <limits>
 
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
-#include <Windows.h>
 #include <WinSock2.h>
 #include <WS2tcpip.h>
+#include <Windows.h>
 #endif
 
 namespace gamehub::wine {
