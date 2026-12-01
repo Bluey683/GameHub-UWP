@@ -1,0 +1,70 @@
+# Wine integration plan for GameHub Xbox
+
+## Status: research and porting plan (not an integrated Wine build)
+
+GameHub targets Xbox Developer Mode / UWP. Upstream Wine is primarily a compatibility layer for Windows applications on POSIX operating systems. It is not a drop-in DLL that can be linked into a normal WinRT/UWP C++ application. Building upstream Wine with MSVC and calling its loader from a UWP app is not a valid integration strategy.
+
+A real Xbox port would need a substantial host-compatibility layer that supplies or adapts the POSIX facilities Wine expects, including process and thread behavior, signals/exception handling, virtual memory, file descriptors, dynamic loading, synchronization, sockets, and filesystem semantics. It would also need to replace or adapt host-specific graphics, audio, input, and window-system drivers. Xbox UWP restrictions may make some required facilities unavailable.
+
+## Proposed version baseline
+
+Evaluate upstream Wine 11.0 first. Its release notes describe the new WoW64 architecture as fully supported, allowing 32-bit Windows applications to run in a 64-bit host environment. This is a useful PE32-on-x64 baseline, but it does not prove compatibility with Xbox or UWP.
+
+- Upstream project: https://gitlab.winehq.org/wine/wine
+- Wine 11.0 source: https://dl.winehq.org/wine/source/11.0/wine-11.0.tar.xz
+- Wine 11.0 release notes: https://list.winehq.org/hyperkitty/list/wine-releases%40list.winehq.org/message/UL6L2GJ55VYUJ5KUMBZ3TZSXRFJ52QG6/
+
+Do not copy a Linux Wine binary or Linux-built DLLs into the Xbox package. A compatible host port and a reproducible build are required.
+
+## Target component boundaries
+
+```text
+GameHub/
+  src/
+    WinRT/                 # UWP app lifecycle, CoreWindow, Storage
+    Win32/                 # GameHub's own supported Win32 helpers
+    Runtime/
+      WineHost/            # Xbox/UWP host adaptation (to be researched)
+      WineBridge/          # Narrow boundary between app and runtime
+      PE/                  # Existing safe PE metadata inspector
+      WoW64/               # Wine WoW64 integration (not implemented)
+      JIT/                 # Only if platform policy/API permits it
+    Graphics/
+      D3D11/
+      D3D12/
+      Mesa3D/
+      GLFW/
+  third_party/
+    wine/README.md         # Upstream pinning and port notes; source not vendored yet
+```
+
+## Implementation phases
+
+1. **Host feasibility spike**: validate which POSIX primitives and memory/thread APIs can be implemented using documented Xbox UWP APIs. Record each unsupported requirement.
+2. **Wine source/build spike on a normal Windows or Linux development host**: pin an upstream commit/release and build the upstream components in their supported host environment. This is a development experiment, not an Xbox package.
+3. **Host adaptation prototype**: define the narrow WineHost interface and implement only facilities proven available in the Xbox app sandbox.
+4. **Minimal runtime test**: attempt a non-graphical Wine test program only after the host layer exists. Capture logs and unsupported API results.
+5. **WoW64 test**: validate a harmless PE32 test program and a PE64 test program separately.
+6. **Graphics/audio**: evaluate Wine's graphics and audio driver interfaces against the GameHub D3D11, D3D12, Mesa3D, GLFW, and XAudio2 plans.
+7. **JIT feasibility**: validate executable-memory policy and instruction-cache requirements. Keep an interpreter or stop the JIT work if dynamic code is not permitted.
+8. **Per-title compatibility**: test games individually. No arbitrary Windows game, Steam desktop client, or Epic Games desktop client compatibility is implied.
+
+## Security and sandbox rules
+
+- Do not attempt to escape AppContainer, bypass Xbox package restrictions, disable platform security, or load unsigned kernel drivers.
+- Treat all user-selected EXE/DLL files as untrusted input.
+- Keep the existing PE inspector metadata-only until a separately reviewed loader design exists.
+- Apply strict file-size, section-range, import-table, and resource bounds checks.
+- Do not execute arbitrary downloaded binaries as part of automated CI.
+- JIT must use only documented, permitted memory-protection transitions. If executable memory is blocked, disable JIT and report the limitation.
+
+## Acceptance criteria
+
+Wine is not considered integrated until the project has:
+- a documented, reproducible source revision and build;
+- an Xbox-compatible WineHost implementation;
+- a packaged runtime that passes Xbox deployment and startup tests;
+- PE32 and PE64 smoke tests with logs;
+- an explicit list of unsupported APIs and known limitations.
+
+Until then, the repository contains an integration plan only.
