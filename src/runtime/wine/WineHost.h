@@ -50,7 +50,6 @@ struct WineHostCapabilities {
     [[nodiscard]] bool HasValidatedMinimum() const noexcept;
 };
 
-class IW ineHost;
 
 class WineHost final {
 public:
