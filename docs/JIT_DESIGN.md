@@ -60,3 +60,21 @@ ctest --test-dir build --output-on-failure
 
 These tests validate orchestration only. They do not validate instruction
 decoding, translation correctness, Xbox executable memory, or Wine execution.
+
+
+## Basic instruction decoder milestone
+
+`src/runtime/jit/X86Decoder.cpp` now contains a deliberately limited,
+bounds-checked decoder for NOP, RET, INT3, XOR EAX,EAX, MOV r32,imm32, and
+REX.W MOV r64,imm64. Unknown instructions and truncated encodings fail closed.
+This is not a complete x86/x64 decoder, does not handle general ModRM/SIB
+addressing or prefixes, and does not translate or execute instructions.
+
+`tests/X86DecoderTests.cpp` covers supported encodings and rejection paths.
+Build and run all tests with:
+
+```sh
+cmake -S . -B build
+cmake --build build --config Release
+ctest --test-dir build --output-on-failure
+```
