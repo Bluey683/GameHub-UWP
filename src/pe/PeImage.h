@@ -29,6 +29,8 @@ struct ImageInfo {
     std::uint32_t image_size{};
     std::uint32_t headers_size{};
     std::uint64_t image_base{};
+    std::uint32_t export_rva{};
+    std::uint32_t export_size{};
     std::uint32_t import_rva{};
     std::uint32_t import_size{};
     std::uint32_t delay_import_rva{};
