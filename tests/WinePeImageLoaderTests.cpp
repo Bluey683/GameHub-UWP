@@ -23,6 +23,7 @@ bool ResolveTestImport(void*, const gamehub::wine::PeImportSymbol& symbol,
 
 int main() {
     using namespace gamehub;
+    using namespace gamehub::wine;
     pe::ImageInfo metadata{};
     metadata.format = pe::Format::Pe32;
     metadata.machine = 0x014c;
