@@ -13,6 +13,16 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(gamehub_pe STATIC src/pe/PeImage.cpp)
 target_include_directories(gamehub_pe PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
+include(CheckIncludeFileCXX)
+add_library(gamehub_winrt STATIC src/platform/winrt/WinRtPlatform.cpp)
+target_include_directories(gamehub_winrt PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+if(WIN32)
+    check_include_file_cxx("winrt/Windows.Foundation.h" GAMEHUB_HAS_CPPWINRT)
+    if(GAMEHUB_HAS_CPPWINRT)
+        target_compile_definitions(gamehub_winrt PRIVATE GAMEHUB_HAS_CPPWINRT=1)
+    endif()
+endif()
+
 add_library(gamehub_jit STATIC
     src/runtime/jit/JitEngine.cpp
     src/runtime/jit/X86Decoder.cpp
@@ -22,9 +32,11 @@ target_include_directories(gamehub_jit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 if(MSVC)
     target_compile_options(gamehub_pe PRIVATE /W4 /permissive- /EHsc)
+    target_compile_options(gamehub_winrt PRIVATE /W4 /permissive- /EHsc)
     target_compile_options(gamehub_jit PRIVATE /W4 /permissive- /EHsc)
 else()
     target_compile_options(gamehub_pe PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+    target_compile_options(gamehub_winrt PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
     target_compile_options(gamehub_jit PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
 endif()
 
