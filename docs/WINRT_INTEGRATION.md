@@ -1,75 +1,49 @@
 # WinRT integration
 
-## First milestone
+## Implemented adapter
 
-The initial adapter lives in `src/platform/winrt/` and deliberately exposes a plain C++ interface:
+The adapter in `src/platform/winrt/` provides:
+- Explicit single-threaded apartment initialization/shutdown.
+- Foundation URI normalization.
+- CoreWindow dispatcher capture and callback dispatch.
+- Worker operations with completion and cooperative cancellation.
+- Package-local storage through `ApplicationData::Current().LocalFolder()`.
 
-- Initialize the calling thread as a single-threaded WinRT apartment.
-- Shut down that apartment explicitly on the same thread.
-- Create a `Windows.Foundation.Uri` and return its canonical absolute URI.
-- Return `BackendUnavailable` on builds without the required C++/WinRT headers.
-- Capture the current thread's `CoreWindow.Dispatcher`.
-- Queue callbacks through `CoreDispatcher.RunAsync` without synchronously blocking the UI thread.
-- Start worker operations through `Windows.System.Threading.ThreadPool` and receive completion results.
-- Request cancellation by operation ID; work cooperatively checks a cancellation predicate.
+## StorageFolder / StorageFile
 
-The public header does not expose projected WinRT types. This keeps the rest of GameHub independent of the C++/WinRT projection and allows host-side builds to compile the adapter stub.
+The storage methods deliberately stay inside the package's writable local app data area. They do not accept arbitrary filesystem paths or attempt to escape the UWP sandbox.
 
-## Build requirements
+- `ReadLocalFileAsync(name, completion)`: opens a file in LocalFolder and reads UTF-8 text using `FileIO::ReadTextAsync`.
+- `WriteLocalFileAsync(name, contents, completion)`: creates/replaces a file in LocalFolder and writes text.
+- `CreateLocalFolderAsync(name, completion)`: creates or opens a child folder in LocalFolder.
+- Each operation is executed through `StartAsync`; its completion callback runs off the UI thread. Use `DispatchToUi` before updating CoreWindow state.
+- Names are restricted to a single leaf component; separators, drive syntax, dot entries and control characters are rejected.
+- Cancellation is cooperative between storage API awaits. A WinRT storage request already in progress may finish before cancellation is observed.
 
-On Windows, provide the C++/WinRT headers (normally through the Windows SDK / C++/WinRT toolchain). CMake checks for `winrt/Windows.Foundation.h` and enables the implementation only when that header is available. For Xbox packaging, use the UWP toolchain and target SDK supported by the installed Visual Studio/Xbox development environment.
-
-## Threading rules
-
-- Initialize and shut down on the same thread.
-- Capture the dispatcher on the thread that owns the current `CoreWindow`.
-- `DispatchToUi` only queues work; its success result means the callback was accepted for scheduling, not that it has completed.
-- `StartAsync` returns an operation ID (zero means startup failed); completion runs on a worker/completion thread and must be sent to the UI with `DispatchToUi` before touching UI state.
-- Cancellation is cooperative: `CancelAsync` requests WinRT cancellation and flips the predicate, but the work function must poll `is_cancelled()` and stop promptly. Cancellation is not forced thread termination.
-- The completion callback is invoked once by the WinRT completion handler, with success, cancellation, or failure status.
-- Exceptions thrown by a dispatched callback are contained at the callback boundary; production code should report errors through its own logging/error channel.
-- Do not call `Shutdown()` while projected WinRT objects from that apartment are still in use.
-- Use a dispatcher/async bridge for UI-thread-bound work; do not block the CoreWindow thread waiting for asynchronous WinRT operations.
-- Treat apartment initialization failures as normal runtime errors.
-
-## Example
+Example:
 
 ```cpp
-const auto operationId = platform.StartAsync(
-    [](const std::function<bool()>& is_cancelled) {
-        // Replace this demonstration loop with bounded background work.
-        for (int step = 0; step < 100; ++step) {
-            if (is_cancelled()) {
-                return WinRtResult{WinRtStatus::Cancelled, {}, L"Stopped by request."};
-            }
-            // Do a small unit of work here.
-        }
-        return WinRtResult{WinRtStatus::Success, L"Finished", {}};
-    },
+const auto op = platform.WriteLocalFileAsync(
+    L"settings.json", L"{\"firstRun\":false}",
     [&platform](WinRtResult result) {
-        // Completion is not on the UI thread.
         platform.DispatchToUi([result = std::move(result)] {
-            // Update CoreWindow-owned UI state here.
+            // Update UI with result.status here.
         });
     });
-
-if (operationId == 0) {
-    // The operation could not be started.
-}
-
-// Later, if needed:
-// platform.CancelAsync(operationId);
 ```
 
-Call lifecycle, dispatcher, and operation-management methods from the WinRT owner/UI thread. Keep background work bounded and cooperative; never block the CoreWindow thread waiting for completion.
+Use LocalFolder for persistent package data. Temporary/cache data should use ApplicationData::Current().TemporaryFolder in a future dedicated API. Roaming storage is intentionally not used.
 
-## Xbox/UWP constraints
+## Threading and lifecycle
 
-This adapter does not grant additional capabilities and does not bypass package identity, capability declarations, API contracts, or Xbox restrictions. Availability must be checked for each WinRT API on the actual target device and package. It does not yet provide a CoreWindow event loop, storage picker, file access layer, networking, Xbox user identity, achievements, or controller integration.
+- Initialize and shut down on the same thread.
+- Capture the dispatcher on the thread owning the current CoreWindow.
+- A successful dispatch means the callback was queued, not completed.
+- Async completion callbacks run on a worker/completion thread.
+- Cancellation is cooperative; it does not forcibly terminate a worker.
+- Do not shut down the apartment while projected WinRT objects are still in use.
+- Do not block the CoreWindow thread waiting for storage or other asynchronous operations.
 
-## Next milestones
+## Xbox/UWP limitations
 
-1. Add package-safe StorageFolder/StorageFile access under permitted locations.
-2. Add CoreWindow lifecycle and input integration.
-3. Add API-contract/capability checks for each Xbox-specific service.
-4. Add Xbox UWP packaging and on-device smoke tests.
+This adapter does not grant capabilities or bypass package identity, sandboxing, API contracts, or Xbox restrictions. LocalFolder is the app's package-scoped writable storage; it is not general access to the console filesystem. Validate the exact API contracts and package target on the Xbox SDK/device. The current repository changes have not been compiled or smoke-tested on Xbox.
