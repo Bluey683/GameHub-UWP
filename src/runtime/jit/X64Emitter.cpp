@@ -1,4 +1,6 @@
 #include "X64Emitter.h"
+
+#include <utility>
 namespace gamehub::jit {
 namespace {
 X64TranslationResult Fail(std::size_t offset, const char* message) {
