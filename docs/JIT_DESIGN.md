@@ -78,3 +78,19 @@ cmake -S . -B build
 cmake --build build --config Release
 ctest --test-dir build --output-on-failure
 ```
+
+
+## Expanded decoder milestone
+
+The bounded decoder now recognizes a small subset of ModRM/SIB forms for
+MOV, ADD, SUB, XOR, CMP, TEST and group-1 immediate operations, plus relative
+CALL, JMP, short JMP, and short conditional branches. It records addressing
+metadata and rejects unknown opcodes, unsupported prefixes, truncated fields,
+and instructions longer than 15 bytes.
+
+This remains a decoder-only milestone. It does not validate every legal
+encoding, resolve branch targets, emulate CPU flags, translate instructions,
+or execute guest code. The group-1 immediate extension is recorded for a
+future translator; semantic execution is not implemented. Expand coverage
+against a trusted disassembler and add fuzzing before using it on untrusted
+executables.
