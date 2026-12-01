@@ -48,3 +48,8 @@ Run the PE inspector:
 ## Current status
 
 The PE inspector, WinRT adapter, and JIT orchestration scaffold are development foundations, not an Xbox-installable compatibility runtime. WinRT support includes package identity and sandboxed ApplicationData path discovery, but remains an adapter rather than a complete Xbox application shell; account access, package activation orchestration, and arbitrary WinRT API forwarding are not implemented. Wine remains a porting plan; only a fail-closed WineHost capability scaffold and metadata-only guest-process registry and a read/write-only PE section mapper are present, with no POSIX compatibility implementation, guest process executor, or Wine binaries. The CPU context is metadata-only; TLS callbacks are enumerated but not invoked; API-set aliases must be supplied explicitly; and the JIT bridge returns `DisabledByPolicy` by default. No executable-memory backend is installed.
+
+
+## Planned in-app GameHub experience
+
+The target product is the GameHub Xbox app itself: an in-app game library and ZIP import portal, advisory Unreal Engine 4/5 and Unity detection, per-game compatibility reports, configurable Xbox-controller/keyboard/mouse mapping, and a GameHub-rendered virtual desktop. Steam and Epic support must use permitted official account/library/download flows; their desktop launchers are not assumed to run in Xbox UWP. These are product goals, not completed features. See [docs/GAMEHUB_APP_EXPERIENCE.md](docs/GAMEHUB_APP_EXPERIENCE.md) for the architecture, security requirements and implementation stages.
